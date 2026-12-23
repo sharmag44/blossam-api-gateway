@@ -36,11 +36,19 @@ type AdminCfg struct {
 
 // Service defines a logical backend with one or more upstream targets.
 type Service struct {
-	Name           string            `yaml:"name" json:"name"`
-	Upstreams      []Upstream        `yaml:"upstreams" json:"upstreams"`
-	LoadBalancer   string            `yaml:"load_balancer" json:"load_balancer"`
-	HealthCheck    *HealthCheck      `yaml:"health_check,omitempty" json:"health_check,omitempty"`
+	Name           string             `yaml:"name" json:"name"`
+	Upstreams      []Upstream         `yaml:"upstreams" json:"upstreams"`
+	LoadBalancer   string             `yaml:"load_balancer" json:"load_balancer"`
+	HealthCheck    *HealthCheck       `yaml:"health_check,omitempty" json:"health_check,omitempty"`
 	CircuitBreaker *CircuitBreakerCfg `yaml:"circuit_breaker,omitempty" json:"circuit_breaker,omitempty"`
+	Retry          *RetryCfg          `yaml:"retry,omitempty" json:"retry,omitempty"`
+}
+
+// RetryCfg configures idempotency-aware retries with exponential backoff and jitter.
+type RetryCfg struct {
+	Attempts int      `yaml:"attempts" json:"attempts"`
+	Backoff  string   `yaml:"backoff,omitempty" json:"backoff,omitempty"` // e.g. "100ms"
+	Methods  []string `yaml:"methods,omitempty" json:"methods,omitempty"` // default: GET, HEAD, OPTIONS
 }
 
 // CircuitBreakerCfg configures failure isolation for a service.
