@@ -2,7 +2,15 @@ syntax = "proto3";
 
 package blossam.control.v1;
 
+import "google/protobuf/timestamp.proto";
+
 option go_package = "github.com/blossam/blossam-api-gateway/api/blossam/control/v1;controlv1";
+
+enum Compression {
+  COMPRESSION_UNSPECIFIED = 0;
+  COMPRESSION_NONE = 1;
+  COMPRESSION_GZIP = 2;
+}
 
 message Scope {
   string org_id = 1;
@@ -17,6 +25,9 @@ message Revision {
   bytes signature = 5;
   string key_id = 6;
   uint32 schema_version = 7;
+  google.protobuf.Timestamp created_at = 8;
+  google.protobuf.Timestamp expires_at = 9;
+  Compression compression = 10;
 }
 
 message WatchRequest {
@@ -31,6 +42,8 @@ message Ack {
   uint64 revision = 3;
   bool applied = 4;
   string reason_code = 5;
+  string error_detail = 6;
+  google.protobuf.Timestamp reported_at = 7;
 }
 
 message AckResponse {
@@ -42,18 +55,74 @@ service FleetService {
   rpc Report(Ack) returns (AckResponse);
 }
 
+message ValidateRequest {
+  Scope scope = 1;
+  bytes payload = 2;
+}
+
+message ValidateResponse {
+  bool valid = 1;
+  repeated string errors = 2;
+  bytes digest = 3;
+}
+
 message PublishRequest {
   Scope scope = 1;
   uint64 expected_revision = 2;
-  string draft_etag = 3;
+  string draft_id = 3;
+  string draft_etag = 4;
+  string idempotency_key = 5;
+  bytes payload = 6;
+}
+
+message RollbackRequest {
+  Scope scope = 1;
+  uint64 target_revision = 2;
+  uint64 expected_revision = 3;
   string idempotency_key = 4;
 }
 
 message Operation {
   string id = 1;
   uint64 revision = 2;
+  string state = 3;
+}
+
+message GetDeploymentRequest {
+  Scope scope = 1;
+  string deployment_id = 2;
+}
+
+message DeploymentStatus {
+  string deployment_id = 1;
+  uint64 revision = 2;
+  string state = 3;
+  uint32 nodes_applied = 4;
+  uint32 nodes_failed = 5;
+}
+
+message ListNodesRequest {
+  Scope scope = 1;
+  uint32 page_size = 2;
+  string page_token = 3;
+}
+
+message NodeInfo {
+  string node_id = 1;
+  uint64 applied_revision = 2;
+  string health = 3;
+  google.protobuf.Timestamp last_seen = 4;
+}
+
+message ListNodesResponse {
+  repeated NodeInfo nodes = 1;
+  string next_page_token = 2;
 }
 
 service AdminService {
+  rpc Validate(ValidateRequest) returns (ValidateResponse);
   rpc Publish(PublishRequest) returns (Operation);
+  rpc Rollback(RollbackRequest) returns (Operation);
+  rpc GetDeployment(GetDeploymentRequest) returns (DeploymentStatus);
+  rpc ListNodes(ListNodesRequest) returns (ListNodesResponse);
 }
