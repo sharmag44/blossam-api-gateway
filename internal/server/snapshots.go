@@ -1,6 +1,8 @@
 package server
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"sync"
 	"time"
@@ -9,6 +11,8 @@ import (
 // SnapshotEntry records a previously applied configuration snapshot for rollback.
 type SnapshotEntry struct {
 	ID        string    `json:"id"`
+	Revision  uint64    `json:"revision"`
+	Digest    string    `json:"digest"`
 	AppliedAt time.Time `json:"applied_at"`
 	Services  int       `json:"services"`
 	Routes    int       `json:"routes"`
@@ -16,9 +20,10 @@ type SnapshotEntry struct {
 }
 
 type snapshotHistory struct {
-	mu      sync.Mutex
-	entries []SnapshotEntry
-	maxKeep int
+	mu       sync.Mutex
+	revision uint64
+	entries  []SnapshotEntry
+	maxKeep  int
 }
 
 func newSnapshotHistory(maxKeep int) *snapshotHistory {
@@ -32,8 +37,12 @@ func (h *snapshotHistory) record(raw []byte, services, routes int) SnapshotEntry
 	h.mu.Lock()
 	defer h.mu.Unlock()
 
+	h.revision++
+	sum := sha256.Sum256(raw)
 	entry := SnapshotEntry{
 		ID:        fmt.Sprintf("snap-%d", time.Now().UnixNano()),
+		Revision:  h.revision,
+		Digest:    hex.EncodeToString(sum[:]),
 		AppliedAt: time.Now().UTC(),
 		Services:  services,
 		Routes:    routes,
