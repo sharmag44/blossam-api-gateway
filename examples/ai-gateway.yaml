@@ -1,0 +1,38 @@
+version: "1"
+
+server:
+  listen: ":8080"
+  read_header_timeout: "5s"
+  idle_timeout: "120s"
+  max_body_bytes: 10485760
+
+admin:
+  enabled: true
+  listen: "127.0.0.1:9090"
+
+services:
+  - name: llm-openai
+    load_balancer: round_robin
+    upstreams:
+      - url: "https://api.openai.com"
+    circuit_breaker:
+      failure_threshold: 3
+      recovery_timeout: "30s"
+
+routes:
+  - name: ai-chat
+    path: "/v1/chat/completions"
+    match: prefix
+    methods: ["POST"]
+    service: llm-openai
+    plugins:
+      rate_limit:
+        requests: 30
+        interval: "1m"
+        burst: 10
+
+logging:
+  level: info
+  redact_headers:
+    - Authorization
+    - X-Api-Key

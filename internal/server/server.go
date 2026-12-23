@@ -202,6 +202,7 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		reqID = generateRequestID()
 	}
 	w.Header().Set("X-Request-Id", reqID)
+	telemetry.EnsureTraceparent(r)
 	security.ApplySecurityHeaders(w)
 
 	// Enforce maximum request body size.
