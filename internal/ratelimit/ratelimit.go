@@ -69,3 +69,29 @@ func (tb *TokenBucket) Allow(key string) Result {
 	wait := time.Duration(((1 - b.tokens) / tb.rate) * float64(time.Second))
 	return Result{Allowed: false, RetryAfter: wait}
 }
+
+// Cleanup evicts buckets that have been idle longer than maxAge and returns how many were removed.
+func (tb *TokenBucket) Cleanup(maxAge time.Duration) int {
+	if maxAge <= 0 {
+		return 0
+	}
+	cutoff := time.Now().Add(-maxAge)
+	tb.mu.Lock()
+	defer tb.mu.Unlock()
+
+	removed := 0
+	for k, b := range tb.buckets {
+		if b.last.Before(cutoff) {
+			delete(tb.buckets, k)
+			removed++
+		}
+	}
+	return removed
+}
+
+// Len returns the current number of tracked keys.
+func (tb *TokenBucket) Len() int {
+	tb.mu.Lock()
+	defer tb.mu.Unlock()
+	return len(tb.buckets)
+}
