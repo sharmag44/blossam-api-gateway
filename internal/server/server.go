@@ -434,9 +434,10 @@ func (s *statusWriter) WriteHeader(code int) {
 func (s *statusWriter) Unwrap() http.ResponseWriter { return s.ResponseWriter }
 
 func writeJSONError(w http.ResponseWriter, status int, code, msg string) {
-	w.Header().Set("Content-Type", "application/json")
+	reqID := w.Header().Get("X-Request-Id")
+	w.Header().Set("Content-Type", "application/problem+json")
 	w.WriteHeader(status)
-	_, _ = fmt.Fprintf(w, `{"error":%q,"message":%q}`, code, msg)
+	_, _ = fmt.Fprintf(w, `{"type":"urn:blossam:%s","title":%q,"status":%d,"request_id":%q}`, code, msg, status, reqID)
 }
 
 func generateRequestID() string {
