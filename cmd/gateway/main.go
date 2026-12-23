@@ -4,7 +4,9 @@ import (
 	"context"
 	"flag"
 	"fmt"
+	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"os/signal"
 	"syscall"
@@ -69,6 +71,11 @@ func main() {
 		}
 	case "start":
 		if err := runStart(os.Args[2:]); err != nil {
+			fmt.Fprintf(os.Stderr, "error: %v\n", err)
+			os.Exit(1)
+		}
+	case "doctor":
+		if err := runDoctor(os.Args[2:]); err != nil {
 			fmt.Fprintf(os.Stderr, "error: %v\n", err)
 			os.Exit(1)
 		}
@@ -161,6 +168,52 @@ func runStart(args []string) error {
 	return gw.ListenAndServe(ctx)
 }
 
+func runDoctor(args []string) error {
+	fs := flag.NewFlagSet("doctor", flag.ContinueOnError)
+	cfgPath := fs.String("config", "gateway.yaml", "path to gateway configuration file")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	cfg, err := config.LoadFile(*cfgPath)
+	if err != nil {
+		return fmt.Errorf("config check failed: %w", err)
+	}
+	fmt.Printf("[OK] Config valid (%d services, %d routes)\n", len(cfg.Services), len(cfg.Routes))
+
+	snap, err := server.CompileSnapshot(cfg)
+	if err != nil {
+		return fmt.Errorf("compile check failed: %w", err)
+	}
+	snap.Close()
+	fmt.Println("[OK] Snapshot compiles cleanly")
+
+	for _, svc := range cfg.Services {
+		for _, up := range svc.Upstreams {
+			u, err := url.Parse(up.URL)
+			if err != nil {
+				fmt.Printf("[FAIL] Upstream %s (%s): invalid URL\n", svc.Name, up.URL)
+				continue
+			}
+			host := u.Host
+			if u.Port() == "" {
+				if u.Scheme == "https" {
+					host += ":443"
+				} else {
+					host += ":80"
+				}
+			}
+			conn, err := net.DialTimeout("tcp", host, 2*time.Second)
+			if err != nil {
+				fmt.Printf("[WARN] Upstream %s (%s): unreachable (%v)\n", svc.Name, up.URL, err)
+				continue
+			}
+			_ = conn.Close()
+			fmt.Printf("[OK] Upstream %s (%s): reachable\n", svc.Name, up.URL)
+		}
+	}
+	return nil
+}
+
 func printUsage() {
-	fmt.Fprintln(os.Stderr, "Usage: gateway <init|validate|start> [flags]")
+	fmt.Fprintln(os.Stderr, "Usage: gateway <init|validate|start|doctor> [flags]")
 }
