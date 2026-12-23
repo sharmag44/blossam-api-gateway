@@ -1,28 +1,46 @@
 package pluginsdk
 
-import "net/http"
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+)
 
-// RequestContext is passed to plugins before forwarding to an upstream.
-type RequestContext struct {
+// Phase defines the fixed execution order for gateway plugins.
+type Phase uint8
+
+const (
+	Authenticate Phase = iota + 1
+	Authorize
+	Limit
+	BeforeProxy
+	AfterResponse
+)
+
+// Decision is returned by a plugin execution.
+type Decision struct {
+	Allow  bool
+	Code   string
+	Status int
+}
+
+// Call exposes phase-specific read-only route metadata and controlled request access.
+type Call struct {
 	RequestID string
 	RouteName string
 	Service   string
+	Phase     Phase
 	Request   *http.Request
+	Headers   http.Header
 	Metadata  map[string]any
 }
 
-// ResponseContext is passed to plugins after receiving an upstream response.
-type ResponseContext struct {
-	RequestID  string
-	StatusCode int
-	Headers    http.Header
-}
-
-// Plugin defines the lifecycle contract for Blossam Gateway extensions
+// Plugin defines the versioned lifecycle contract for Blossam Gateway extensions
 // (native Go modules or sandboxed WebAssembly plugins).
 type Plugin interface {
 	Name() string
-	Priority() int // Lower values execute earlier
-	OnRequest(ctx *RequestContext) error
-	OnResponse(ctx *ResponseContext) error
+	Version() string
+	Validate(raw json.RawMessage) error
+	Execute(ctx context.Context, call Call) (Decision, error)
+	Close(ctx context.Context) error
 }
