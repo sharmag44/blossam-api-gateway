@@ -257,6 +257,12 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	telemetry.EnsureTraceparent(r)
 	security.ApplySecurityHeaders(w)
 
+	if security.HasAmbiguousFraming(r) {
+		writeJSONError(w, http.StatusBadRequest, "bad_request", "ambiguous Content-Length and Transfer-Encoding headers")
+		g.logRequest(reqID, r, http.StatusBadRequest, start, "", "")
+		return
+	}
+
 	// Enforce maximum request body size.
 	r.Body = http.MaxBytesReader(w, r.Body, snap.Config.Server.MaxBodyBytes)
 
