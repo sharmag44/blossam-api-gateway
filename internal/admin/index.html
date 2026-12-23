@@ -490,7 +490,7 @@ routes:
         rpsSeries.shift();
         rpsSeries.push(rps);
         tsSeries.shift();
-        tsSeries.push(new Date(data.ts).toLocaleTimeString());
+        tsSeries.push(new Date(data.ts).toLocaleString());
         drawChart();
         document.getElementById('m-rps').textContent = `${rps} req/s`;
       }
