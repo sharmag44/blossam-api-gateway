@@ -3,8 +3,11 @@ package admin
 import (
 	_ "embed"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
+	"strings"
+	"time"
 )
 
 //go:embed index.html
@@ -113,7 +116,63 @@ func NewHandler(provider SnapshotProvider) http.Handler {
 		writeJSON(w, http.StatusOK, map[string]string{"status": "rolled_back"})
 	})
 
+	mux.HandleFunc("/api/v1/stream", func(w http.ResponseWriter, r *http.Request) {
+		flusher, ok := w.(http.Flusher)
+		if !ok {
+			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "streaming_unsupported"})
+			return
+		}
+		w.Header().Set("Content-Type", "text/event-stream")
+		w.Header().Set("Cache-Control", "no-cache")
+		w.Header().Set("Connection", "keep-alive")
+
+		send := func() {
+			payload := map[string]any{
+				"ready":    provider.Ready(),
+				"metrics":  parsePromMap(provider.MetricsText()),
+				"services": provider.ServicesSummary(),
+				"routes":   provider.RoutesSummary(),
+				"history":  provider.ConfigHistory(),
+				"ts":       time.Now().UTC().Format(time.RFC3339),
+			}
+			b, err := json.Marshal(payload)
+			if err != nil {
+				return
+			}
+			_, _ = fmt.Fprintf(w, "data: %s\n\n", b)
+			flusher.Flush()
+		}
+
+		send()
+		ticker := time.NewTicker(time.Second)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-r.Context().Done():
+				return
+			case <-ticker.C:
+				send()
+			}
+		}
+	})
+
 	return mux
+}
+
+func parsePromMap(text string) map[string]int64 {
+	out := make(map[string]int64)
+	for _, line := range strings.Split(text, "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		var k string
+		var v int64
+		if _, err := fmt.Sscanf(line, "%s %d", &k, &v); err == nil {
+			out[k] = v
+		}
+	}
+	return out
 }
 
 func writeJSON(w http.ResponseWriter, status int, v any) {

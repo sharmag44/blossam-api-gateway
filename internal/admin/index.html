@@ -6,12 +6,12 @@
   <title>Blossam Gateway Console</title>
   <style>
     :root {
-      --bg: #0b1020;
-      --panel: #131b31;
-      --panel-2: #18223d;
-      --border: #263253;
-      --text: #e6ecff;
-      --muted: #93a3c8;
+      --bg: #080d1a;
+      --panel: #10182b;
+      --panel-2: #162039;
+      --border: #233052;
+      --text: #eaf0ff;
+      --muted: #8e9ec4;
       --accent: #6c8cff;
       --ok: #34d399;
       --warn: #fbbf24;
@@ -29,45 +29,49 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 16px 24px;
+      padding: 14px 24px;
       border-bottom: 1px solid var(--border);
-      background: rgba(19, 27, 49, 0.9);
+      background: rgba(16, 24, 43, 0.92);
       position: sticky;
       top: 0;
-      backdrop-filter: blur(8px);
+      backdrop-filter: blur(10px);
+      z-index: 10;
     }
     .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 16px; }
     .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 10px var(--ok); }
+    .dot.warn { background: var(--warn); box-shadow: 0 0 10px var(--warn); }
     .badge {
       font-size: 12px;
-      padding: 4px 10px;
+      padding: 3px 10px;
       border-radius: 999px;
       background: rgba(52, 211, 153, 0.14);
       color: var(--ok);
       border: 1px solid rgba(52, 211, 153, 0.3);
+      font-weight: 500;
     }
     .badge.warn { background: rgba(251, 191, 36, 0.14); color: var(--warn); border-color: rgba(251, 191, 36, 0.3); }
     .badge.err { background: rgba(248, 113, 113, 0.14); color: var(--err); border-color: rgba(248, 113, 113, 0.3); }
-    main { max-width: 1180px; margin: 0 auto; padding: 24px; display: grid; gap: 20px; }
-    .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 14px; }
+    main { max-width: 1220px; margin: 0 auto; padding: 20px 24px 40px; display: grid; gap: 18px; }
+    .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }
     .card {
       background: var(--panel);
       border: 1px solid var(--border);
       border-radius: 12px;
       padding: 16px;
     }
-    .kpi-label { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; }
-    .kpi-val { font-size: 26px; font-weight: 700; margin-top: 6px; }
-    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 16px; }
-    h2 { margin: 0 0 12px; font-size: 15px; font-weight: 600; color: var(--text); display: flex; justify-content: space-between; align-items: center; }
+    .kpi-label { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; }
+    .kpi-val { font-size: 26px; font-weight: 700; margin-top: 6px; font-variant-numeric: tabular-nums; }
+    .kpi-sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 16px; }
+    h2 { margin: 0 0 12px; font-size: 14px; font-weight: 600; display: flex; justify-content: space-between; align-items: center; }
     table { width: 100%; border-collapse: collapse; font-size: 13px; }
-    th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--border); }
+    th, td { text-align: left; padding: 9px 8px; border-bottom: 1px solid var(--border); }
     th { color: var(--muted); font-weight: 500; font-size: 12px; }
     code { background: var(--panel-2); padding: 2px 6px; border-radius: 6px; font-size: 12px; color: #c7d6ff; }
     textarea {
       width: 100%;
-      min-height: 220px;
-      background: #0d1324;
+      min-height: 200px;
+      background: #0b1121;
       color: #dbe6ff;
       border: 1px solid var(--border);
       border-radius: 8px;
@@ -83,39 +87,54 @@
       font-weight: 600;
       border: none;
       border-radius: 8px;
-      padding: 8px 14px;
+      padding: 7px 14px;
       cursor: pointer;
-      font-size: 13px;
+      font-size: 12.5px;
     }
-    button.secondary {
-      background: var(--panel-2);
-      color: var(--text);
-      border: 1px solid var(--border);
-    }
-    button:hover { opacity: 0.92; }
-    .msg { font-size: 13px; color: var(--muted); }
+    button.secondary { background: var(--panel-2); color: var(--text); border: 1px solid var(--border); }
+    button.sm { padding: 4px 10px; font-size: 11.5px; }
+    .msg { font-size: 12.5px; color: var(--muted); }
     .msg.ok { color: var(--ok); }
     .msg.err { color: var(--err); }
     .muted { color: var(--muted); font-size: 12px; }
+    .chart-wrap { width: 100%; height: 120px; }
+    svg { width: 100%; height: 100%; display: block; }
   </style>
 </head>
 <body>
   <header>
-    <div class="brand"><span class="dot" id="status-dot"></span> Blossam Gateway Console</div>
+    <div class="brand"><span class="dot" id="live-dot"></span> Blossam Gateway Console</div>
     <div style="display:flex;gap:10px;align-items:center;">
+      <span class="muted" id="last-ts">—</span>
+      <span class="badge" id="live-badge">Connecting…</span>
       <span class="badge" id="ready-badge">Checking…</span>
-      <button class="secondary" onclick="refreshAll()">Refresh</button>
     </div>
   </header>
 
   <main>
     <section class="kpis">
-      <div class="card"><div class="kpi-label">Total Requests</div><div class="kpi-val" id="m-total">0</div></div>
-      <div class="card"><div class="kpi-label">2xx Responses</div><div class="kpi-val" id="m-2xx" style="color:var(--ok)">0</div></div>
-      <div class="card"><div class="kpi-label">4xx Responses</div><div class="kpi-val" id="m-4xx" style="color:var(--warn)">0</div></div>
-      <div class="card"><div class="kpi-label">5xx Responses</div><div class="kpi-val" id="m-5xx" style="color:var(--err)">0</div></div>
+      <div class="card"><div class="kpi-label">Total Requests</div><div class="kpi-val" id="m-total">0</div><div class="kpi-sub" id="m-rps">0 req/s</div></div>
+      <div class="card"><div class="kpi-label">2xx Success</div><div class="kpi-val" id="m-2xx" style="color:var(--ok)">0</div></div>
+      <div class="card"><div class="kpi-label">4xx Client</div><div class="kpi-val" id="m-4xx" style="color:var(--warn)">0</div></div>
+      <div class="card"><div class="kpi-label">5xx Server</div><div class="kpi-val" id="m-5xx" style="color:var(--err)">0</div></div>
       <div class="card"><div class="kpi-label">Rate Limited (429)</div><div class="kpi-val" id="m-rl">0</div></div>
-      <div class="card"><div class="kpi-label">Circuit Open (503)</div><div class="kpi-val" id="m-cb">0</div></div>
+      <div class="card"><div class="kpi-label">Avg Latency</div><div class="kpi-val" id="m-lat">0 ms</div></div>
+    </section>
+
+    <section class="card">
+      <h2>Live Traffic Rate (Requests / sec) <span class="muted">Last 40s · SSE stream</span></h2>
+      <div class="chart-wrap">
+        <svg id="rps-chart" viewBox="0 0 800 120" preserveAspectRatio="none">
+          <defs>
+            <linearGradient id="grad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#6c8cff" stop-opacity="0.45" />
+              <stop offset="100%" stop-color="#6c8cff" stop-opacity="0.02" />
+            </linearGradient>
+          </defs>
+          <path id="chart-area" fill="url(#grad)" d="" />
+          <path id="chart-line" fill="none" stroke="#6c8cff" stroke-width="2.5" d="" />
+        </svg>
+      </div>
     </section>
 
     <section class="grid-2">
@@ -123,7 +142,7 @@
         <h2>Upstream Services <span class="muted" id="svc-count">0</span></h2>
         <table>
           <thead><tr><th>Name</th><th>Load Balancer</th><th>Upstreams</th><th>Circuit Breaker</th></tr></thead>
-          <tbody id="services-body"><tr><td colspan="4" class="muted">Loading…</td></tr></tbody>
+          <tbody id="services-body"><tr><td colspan="4" class="muted">Waiting for stream…</td></tr></tbody>
         </table>
       </div>
 
@@ -131,14 +150,15 @@
         <h2>Active Routes <span class="muted" id="rt-count">0</span></h2>
         <table>
           <thead><tr><th>Name</th><th>Path</th><th>Match</th><th>Service</th></tr></thead>
-          <tbody id="routes-body"><tr><td colspan="4" class="muted">Loading…</td></tr></tbody>
+          <tbody id="routes-body"><tr><td colspan="4" class="muted">Waiting for stream…</td></tr></tbody>
         </table>
       </div>
     </section>
 
-    <section class="card">
-      <h2>Live Config Validation &amp; Hot Reload <span class="muted">YAML</span></h2>
-      <textarea id="cfg-editor" spellcheck="false">version: "1"
+    <section class="grid-2">
+      <div class="card">
+        <h2>Live Config Validation &amp; Hot Reload <span class="muted">YAML</span></h2>
+        <textarea id="cfg-editor" spellcheck="false">version: "1"
 
 services:
   - name: user-service
@@ -153,71 +173,106 @@ routes:
     match: prefix
     service: user-service
 </textarea>
-      <div class="actions">
-        <button class="secondary" onclick="validateCfg()">Validate Config</button>
-        <button onclick="applyCfg()">Apply &amp; Hot Reload</button>
-        <span class="msg" id="cfg-msg"></span>
+        <div class="actions">
+          <button class="secondary" onclick="validateCfg()">Validate</button>
+          <button onclick="applyCfg()">Apply &amp; Hot Reload</button>
+          <span class="msg" id="cfg-msg"></span>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Snapshot History &amp; Rollback <span class="muted" id="hist-count">0</span></h2>
+        <table>
+          <thead><tr><th>Snapshot ID</th><th>Services</th><th>Routes</th><th>Action</th></tr></thead>
+          <tbody id="history-body"><tr><td colspan="4" class="muted">No reloads recorded yet</td></tr></tbody>
+        </table>
       </div>
     </section>
   </main>
 
   <script>
-    function parseProm(text) {
-      const out = {};
-      for (const line of text.split('\n')) {
-        if (!line || line.startsWith('#')) continue;
-        const [k, v] = line.trim().split(/\s+/);
-        if (k && v !== undefined) out[k] = Number(v);
-      }
-      return out;
+    const maxPts = 40;
+    const rpsSeries = new Array(maxPts).fill(0);
+    let prevTotal = null;
+
+    function drawChart() {
+      const maxVal = Math.max(5, ...rpsSeries);
+      const step = 800 / (maxPts - 1);
+      const pts = rpsSeries.map((v, i) => {
+        const x = i * step;
+        const y = 112 - (v / maxVal) * 100;
+        return [x, y];
+      });
+      const line = pts.map((p, i) => (i === 0 ? `M${p[0]},${p[1]}` : `L${p[0]},${p[1]}`)).join(' ');
+      const area = `${line} L800,120 L0,120 Z`;
+      document.getElementById('chart-line').setAttribute('d', line);
+      document.getElementById('chart-area').setAttribute('d', area);
     }
 
-    async function refreshAll() {
-      try {
-        const [readyRes, metricsRes, svcRes, rtRes] = await Promise.all([
-          fetch('/readyz'),
-          fetch('/metrics'),
-          fetch('/api/v1/services'),
-          fetch('/api/v1/routes'),
-        ]);
+    function render(data) {
+      document.getElementById('last-ts').textContent = new Date(data.ts).toLocaleTimeString();
 
-        const badge = document.getElementById('ready-badge');
-        const dot = document.getElementById('status-dot');
-        if (readyRes.ok) {
-          badge.textContent = 'Ready';
-          badge.className = 'badge';
-          dot.style.background = 'var(--ok)';
-        } else {
-          badge.textContent = 'Not Ready';
-          badge.className = 'badge err';
-          dot.style.background = 'var(--err)';
-        }
+      const rb = document.getElementById('ready-badge');
+      rb.textContent = data.ready ? 'Ready' : 'Not Ready';
+      rb.className = data.ready ? 'badge' : 'badge err';
 
-        const m = parseProm(await metricsRes.text());
-        document.getElementById('m-total').textContent = m.blossam_requests_total ?? 0;
-        document.getElementById('m-2xx').textContent = m.blossam_responses_2xx_total ?? 0;
-        document.getElementById('m-4xx').textContent = m.blossam_responses_4xx_total ?? 0;
-        document.getElementById('m-5xx').textContent = m.blossam_responses_5xx_total ?? 0;
-        document.getElementById('m-rl').textContent = m.blossam_rate_limited_total ?? 0;
-        document.getElementById('m-cb').textContent = m.blossam_circuit_open_total ?? 0;
+      const m = data.metrics || {};
+      const total = m.blossam_requests_total || 0;
+      const rps = prevTotal === null ? 0 : Math.max(0, total - prevTotal);
+      prevTotal = total;
+      rpsSeries.shift();
+      rpsSeries.push(rps);
+      drawChart();
 
-        const svcs = await svcRes.json();
-        document.getElementById('svc-count').textContent = svcs.length;
-        document.getElementById('services-body').innerHTML = svcs.length
-          ? svcs.map(s => {
-              const cls = s.circuit_breaker === 'open' ? 'err' : s.circuit_breaker === 'half_open' ? 'warn' : '';
-              return `<tr><td><strong>${s.name}</strong></td><td><code>${s.load_balancer}</code></td><td>${s.upstreams}</td><td><span class="badge ${cls}">${s.circuit_breaker}</span></td></tr>`;
-            }).join('')
-          : '<tr><td colspan="4" class="muted">No services configured</td></tr>';
+      document.getElementById('m-total').textContent = total.toLocaleString();
+      document.getElementById('m-rps').textContent = `${rps} req/s`;
+      document.getElementById('m-2xx').textContent = (m.blossam_responses_2xx_total || 0).toLocaleString();
+      document.getElementById('m-4xx').textContent = (m.blossam_responses_4xx_total || 0).toLocaleString();
+      document.getElementById('m-5xx').textContent = (m.blossam_responses_5xx_total || 0).toLocaleString();
+      document.getElementById('m-rl').textContent = (m.blossam_rate_limited_total || 0).toLocaleString();
+      const latSum = m.blossam_request_latency_ms_sum || 0;
+      const avg = total > 0 ? (latSum / total).toFixed(1) : '0';
+      document.getElementById('m-lat').textContent = `${avg} ms`;
 
-        const rts = await rtRes.json();
-        document.getElementById('rt-count').textContent = rts.length;
-        document.getElementById('routes-body').innerHTML = rts.length
-          ? rts.map(r => `<tr><td><strong>${r.name}</strong></td><td><code>${r.path}</code></td><td>${r.match}</td><td><code>${r.service}</code></td></tr>`).join('')
-          : '<tr><td colspan="4" class="muted">No routes configured</td></tr>';
-      } catch (err) {
-        console.error(err);
-      }
+      const svcs = data.services || [];
+      document.getElementById('svc-count').textContent = svcs.length;
+      document.getElementById('services-body').innerHTML = svcs.length
+        ? svcs.map(s => {
+            const cls = s.circuit_breaker === 'open' ? 'err' : s.circuit_breaker === 'half_open' ? 'warn' : '';
+            return `<tr><td><strong>${s.name}</strong></td><td><code>${s.load_balancer}</code></td><td>${s.upstreams}</td><td><span class="badge ${cls}">${s.circuit_breaker}</span></td></tr>`;
+          }).join('')
+        : '<tr><td colspan="4" class="muted">No services configured</td></tr>';
+
+      const rts = data.routes || [];
+      document.getElementById('rt-count').textContent = rts.length;
+      document.getElementById('routes-body').innerHTML = rts.length
+        ? rts.map(r => `<tr><td><strong>${r.name}</strong></td><td><code>${r.path}</code></td><td>${r.match}</td><td><code>${r.service}</code></td></tr>`).join('')
+        : '<tr><td colspan="4" class="muted">No routes configured</td></tr>';
+
+      const hist = data.history || [];
+      document.getElementById('hist-count').textContent = hist.length;
+      document.getElementById('history-body').innerHTML = hist.length
+        ? [...hist].reverse().map(h => `<tr><td><code>${h.id}</code></td><td>${h.services}</td><td>${h.routes}</td><td><button class="secondary sm" onclick="rollback('${h.id}')">Rollback</button></td></tr>`).join('')
+        : '<tr><td colspan="4" class="muted">No reloads recorded yet</td></tr>';
+    }
+
+    function connectStream() {
+      const es = new EventSource('/api/v1/stream');
+      const liveBadge = document.getElementById('live-badge');
+      const liveDot = document.getElementById('live-dot');
+      es.onopen = () => {
+        liveBadge.textContent = 'Live';
+        liveBadge.className = 'badge';
+        liveDot.className = 'dot';
+      };
+      es.onmessage = (e) => {
+        try { render(JSON.parse(e.data)); } catch (_) {}
+      };
+      es.onerror = () => {
+        liveBadge.textContent = 'Reconnecting…';
+        liveBadge.className = 'badge warn';
+        liveDot.className = 'dot warn';
+      };
     }
 
     async function validateCfg() {
@@ -229,13 +284,8 @@ routes:
         body: document.getElementById('cfg-editor').value,
       });
       const data = await res.json();
-      if (res.ok) {
-        msg.className = 'msg ok';
-        msg.textContent = 'Config is valid.';
-      } else {
-        msg.className = 'msg err';
-        msg.textContent = data.message || data.error || 'Validation failed.';
-      }
+      msg.className = res.ok ? 'msg ok' : 'msg err';
+      msg.textContent = res.ok ? 'Config is valid.' : (data.message || data.error || 'Validation failed.');
     }
 
     async function applyCfg() {
@@ -247,18 +297,20 @@ routes:
         body: document.getElementById('cfg-editor').value,
       });
       const data = await res.json();
-      if (res.ok) {
-        msg.className = 'msg ok';
-        msg.textContent = 'Hot reload applied successfully.';
-        refreshAll();
-      } else {
-        msg.className = 'msg err';
-        msg.textContent = data.message || data.error || 'Apply failed.';
-      }
+      msg.className = res.ok ? 'msg ok' : 'msg err';
+      msg.textContent = res.ok ? 'Hot reload applied.' : (data.message || data.error || 'Apply failed.');
     }
 
-    refreshAll();
-    setInterval(refreshAll, 5000);
+    async function rollback(id) {
+      const msg = document.getElementById('cfg-msg');
+      const res = await fetch(`/api/v1/config/rollback?id=${encodeURIComponent(id)}`, { method: 'POST' });
+      const data = await res.json();
+      msg.className = res.ok ? 'msg ok' : 'msg err';
+      msg.textContent = res.ok ? `Rolled back to ${id}.` : (data.message || data.error || 'Rollback failed.');
+    }
+
+    drawChart();
+    connectStream();
   </script>
 </body>
 </html>
