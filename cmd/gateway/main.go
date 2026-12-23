@@ -146,9 +146,13 @@ func runStart(args []string) error {
 	defer stop()
 
 	if cfg.Admin.Enabled {
+		adminToken := cfg.Admin.Token
+		if adminToken == "" {
+			adminToken = os.Getenv("BLOSSAM_ADMIN_TOKEN")
+		}
 		adminSrv := &http.Server{
 			Addr:              cfg.Admin.Listen,
-			Handler:           admin.NewHandler(gw),
+			Handler:           admin.NewHandler(gw, adminToken),
 			ReadHeaderTimeout: 5 * time.Second,
 		}
 		go func() {

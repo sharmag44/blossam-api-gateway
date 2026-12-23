@@ -39,6 +39,7 @@ type TLSCfg struct {
 type AdminCfg struct {
 	Listen  string `yaml:"listen" json:"listen"`
 	Enabled bool   `yaml:"enabled" json:"enabled"`
+	Token   string `yaml:"token,omitempty" json:"token,omitempty"` // optional Bearer token (or BLOSSAM_ADMIN_TOKEN env)
 }
 
 // Service defines a logical backend with one or more upstream targets.

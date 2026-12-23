@@ -1,6 +1,7 @@
 package admin
 
 import (
+	"crypto/subtle"
 	"embed"
 	"encoding/json"
 	"fmt"
@@ -26,8 +27,25 @@ type SnapshotProvider interface {
 	RollbackConfig(id string) error
 }
 
-// NewHandler creates the Admin API HTTP handler.
-func NewHandler(provider SnapshotProvider) http.Handler {
+// NewHandler creates the Admin API HTTP handler with optional Bearer token protection.
+func NewHandler(provider SnapshotProvider, adminToken ...string) http.Handler {
+	var token string
+	if len(adminToken) > 0 {
+		token = adminToken[0]
+	}
+	requireAuth := func(next http.HandlerFunc) http.HandlerFunc {
+		return func(w http.ResponseWriter, r *http.Request) {
+			if token != "" {
+				got := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
+				if subtle.ConstantTimeCompare([]byte(got), []byte(token)) != 1 {
+					writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized", "message": "invalid or missing admin token"})
+					return
+				}
+			}
+			next(w, r)
+		}
+	}
+
 	mux := http.NewServeMux()
 
 	if sub, err := fs.Sub(dashboardFS, "dist"); err == nil {
@@ -46,19 +64,19 @@ func NewHandler(provider SnapshotProvider) http.Handler {
 		writeJSON(w, http.StatusOK, map[string]string{"status": "ready"})
 	})
 
-	mux.HandleFunc("/api/v1/routes", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("/api/v1/routes", requireAuth(func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, provider.RoutesSummary())
-	})
+	}))
 
-	mux.HandleFunc("/api/v1/services", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("/api/v1/services", requireAuth(func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, provider.ServicesSummary())
-	})
+	}))
 
-	mux.HandleFunc("/metrics", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("/metrics", requireAuth(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/plain; version=0.0.4; charset=utf-8")
 		w.WriteHeader(http.StatusOK)
 		_, _ = w.Write([]byte(provider.MetricsText()))
-	})
+	}))
 
 	mux.HandleFunc("/api/v1/config/validate", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost {
