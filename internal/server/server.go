@@ -14,6 +14,7 @@ import (
 
 	"github.com/blossam/blossam-api-gateway/internal/authentication"
 	"github.com/blossam/blossam-api-gateway/internal/config"
+	"github.com/blossam/blossam-api-gateway/internal/healthcheck"
 	"github.com/blossam/blossam-api-gateway/internal/loadbalancer"
 	"github.com/blossam/blossam-api-gateway/internal/proxy"
 	"github.com/blossam/blossam-api-gateway/internal/ratelimit"
@@ -34,18 +35,29 @@ type RoutePlugins struct {
 
 // RuntimeSnapshot is an immutable compiled view of the active configuration.
 type RuntimeSnapshot struct {
-	Config   *config.Config
-	Router   *router.Router
-	Pools    map[string]*loadbalancer.Pool
-	Breakers map[string]*resilience.CircuitBreaker
-	Plugins  map[string]*RoutePlugins
+	Config    *config.Config
+	Router    *router.Router
+	Pools     map[string]*loadbalancer.Pool
+	Breakers  map[string]*resilience.CircuitBreaker
+	Plugins   map[string]*RoutePlugins
 	Transport *http.Transport
+	cancel    context.CancelFunc
+}
+
+// Close stops background health probers and rate-limiter cleanup goroutines for this snapshot.
+func (s *RuntimeSnapshot) Close() {
+	if s != nil && s.cancel != nil {
+		s.cancel()
+	}
 }
 
 // CompileSnapshot validates and builds a RuntimeSnapshot from a Config.
 func CompileSnapshot(cfg *config.Config) (*RuntimeSnapshot, error) {
+	ctx, cancel := context.WithCancel(context.Background())
+
 	r, err := router.New(cfg.Routes)
 	if err != nil {
+		cancel()
 		return nil, fmt.Errorf("compile router: %w", err)
 	}
 
@@ -54,9 +66,16 @@ func CompileSnapshot(cfg *config.Config) (*RuntimeSnapshot, error) {
 	for _, svc := range cfg.Services {
 		pool, err := loadbalancer.NewPool(svc)
 		if err != nil {
+			cancel()
 			return nil, fmt.Errorf("compile service %q: %w", svc.Name, err)
 		}
 		pools[svc.Name] = pool
+		if svc.HealthCheck != nil && svc.HealthCheck.Path != "" {
+			interval := config.ParsedDuration(svc.HealthCheck.Interval, 10*time.Second)
+			for _, t := range pool.Targets() {
+				healthcheck.StartProber(ctx, t, svc.HealthCheck.Path, interval)
+			}
+		}
 		if svc.CircuitBreaker != nil {
 			recovery := config.ParsedDuration(svc.CircuitBreaker.RecoveryTimeout, 30*time.Second)
 			breakers[svc.Name] = resilience.NewCircuitBreaker(svc.CircuitBreaker.FailureThreshold, recovery)
@@ -73,13 +92,27 @@ func CompileSnapshot(cfg *config.Config) (*RuntimeSnapshot, error) {
 		if rt.Plugins.IPFilter != nil {
 			f, err := security.NewIPFilter(rt.Plugins.IPFilter)
 			if err != nil {
+				cancel()
 				return nil, fmt.Errorf("route %q ip_filter: %w", rt.Name, err)
 			}
 			rp.IPFilter = f
 		}
 		if rt.Plugins.RateLimit != nil {
 			interval := config.ParsedDuration(rt.Plugins.RateLimit.Interval, time.Second)
-			rp.RateLimit = ratelimit.NewTokenBucket(rt.Plugins.RateLimit.Requests, interval, rt.Plugins.RateLimit.Burst)
+			tb := ratelimit.NewTokenBucket(rt.Plugins.RateLimit.Requests, interval, rt.Plugins.RateLimit.Burst)
+			rp.RateLimit = tb
+			go func(limiter *ratelimit.TokenBucket, maxAge time.Duration) {
+				ticker := time.NewTicker(time.Minute)
+				defer ticker.Stop()
+				for {
+					select {
+					case <-ctx.Done():
+						return
+					case <-ticker.C:
+						limiter.Cleanup(maxAge)
+					}
+				}
+			}(tb, 5*interval)
 		}
 		plugins[rt.Name] = rp
 	}
@@ -91,6 +124,7 @@ func CompileSnapshot(cfg *config.Config) (*RuntimeSnapshot, error) {
 		Breakers:  breakers,
 		Plugins:   plugins,
 		Transport: proxy.NewTransport(),
+		cancel:    cancel,
 	}, nil
 }
 
@@ -116,9 +150,10 @@ func (g *Gateway) MetricsText() string {
 	return g.metrics.PrometheusText()
 }
 
-// Reload atomically swaps in a newly compiled snapshot.
+// Reload atomically swaps in a newly compiled snapshot and closes the previous one.
 func (g *Gateway) Reload(next *RuntimeSnapshot) {
-	g.snapshot.Store(next)
+	prev := g.snapshot.Swap(next)
+	prev.Close()
 }
 
 // ValidateConfig parses and compiles raw YAML/JSON config without applying it.

@@ -56,6 +56,11 @@ func NewPool(svc config.Service) (*Pool, error) {
 	return p, nil
 }
 
+// Targets returns all configured upstream targets in the pool.
+func (p *Pool) Targets() []*Target {
+	return p.targets
+}
+
 // Next returns the next healthy target according to the pool's strategy.
 func (p *Pool) Next() *Target {
 	return p.NextWithKey("")
