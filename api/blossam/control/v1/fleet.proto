@@ -1,0 +1,59 @@
+syntax = "proto3";
+
+package blossam.control.v1;
+
+option go_package = "github.com/blossam/blossam-api-gateway/api/blossam/control/v1;controlv1";
+
+message Scope {
+  string org_id = 1;
+  string env_id = 2;
+}
+
+message Revision {
+  Scope scope = 1;
+  uint64 number = 2;
+  bytes snapshot = 3;
+  bytes digest = 4;
+  bytes signature = 5;
+  string key_id = 6;
+  uint32 schema_version = 7;
+}
+
+message WatchRequest {
+  Scope scope = 1;
+  string node_id = 2;
+  uint64 last_applied = 3;
+}
+
+message Ack {
+  Scope scope = 1;
+  string node_id = 2;
+  uint64 revision = 3;
+  bool applied = 4;
+  string reason_code = 5;
+}
+
+message AckResponse {
+  bool accepted = 1;
+}
+
+service FleetService {
+  rpc Watch(WatchRequest) returns (stream Revision);
+  rpc Report(Ack) returns (AckResponse);
+}
+
+message PublishRequest {
+  Scope scope = 1;
+  uint64 expected_revision = 2;
+  string draft_etag = 3;
+  string idempotency_key = 4;
+}
+
+message Operation {
+  string id = 1;
+  uint64 revision = 2;
+}
+
+service AdminService {
+  rpc Publish(PublishRequest) returns (Operation);
+}
