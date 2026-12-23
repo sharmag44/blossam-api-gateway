@@ -207,15 +207,19 @@ go test -v ./...
 ## Roadmap
 
 - [x] Core reverse proxy, routing, load balancing & TLS 1.2+
-- [x] Security headers, IP/CIDR filtering, CORS, API key auth & Token Bucket rate limiting
-- [x] Circuit breaker & active HTTP health prober
-- [x] Admin API, zero-downtime hot reload & Prometheus `/metrics`
-- [x] Embedded Gateway Console & Docker Compose deployment
-- [ ] JWT / JWKS authentication & RBAC scopes
-- [ ] WebSocket & Socket.IO sticky session support
-- [ ] Distributed Redis rate limiting & PostgreSQL snapshot history
-- [ ] OpenTelemetry tracing & Kubernetes Gateway API controller
-- [ ] WebAssembly plugin SDK & AI Gateway features
+- [x] Security headers, IP/CIDR filtering, CORS, API key auth, `HS256`/`RS256` JWT/JWKS & RBAC scopes
+- [x] Admin API Bearer token auth (`admin.token` / `BLOSSAM_ADMIN_TOKEN`), RFC 9457 `application/problem+json` errors
+- [x] SSRF metadata guard, CL+TE request smuggling rejection & baseline WAF inspection
+- [x] Token Bucket rate limiting with TTL cleanup eviction
+- [x] Circuit breaker, idempotency-aware retry helper & active HTTP health probers
+- [x] WebSocket & Socket.IO sticky session hashing (`?sid=` / `io` cookie)
+- [x] Zero-downtime hot reload, monotonic snapshot revisions with SHA-256 digests & rollback
+- [x] Prometheus `/metrics`, W3C `traceparent`, `gateway doctor` CLI & embedded React + Vite + Recharts live SSE console
+- [x] Docker Compose, GitHub Actions CI, fuzz target, `k6` baseline & governance docs
+- [ ] Live Redis distributed rate limiting & PostgreSQL snapshot persistence
+- [ ] Fleet gRPC `Watch`/`Report` over mTLS
+- [ ] ACME / Let's Encrypt automatic TLS, full OTLP exporter & Coraza WAF
+- [ ] Kubernetes Gateway API controller & WebAssembly plugin runtime
 
 ---
 
