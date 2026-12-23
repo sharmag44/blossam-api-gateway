@@ -4,12 +4,19 @@ import "time"
 
 // Config is the top-level declarative configuration for Blossam Gateway.
 type Config struct {
-	Version  string    `yaml:"version" json:"version"`
-	Server   ServerCfg `yaml:"server" json:"server"`
-	Admin    AdminCfg  `yaml:"admin" json:"admin"`
-	Services []Service `yaml:"services" json:"services"`
-	Routes   []Route   `yaml:"routes" json:"routes"`
-	Logging  LogCfg    `yaml:"logging" json:"logging"`
+	Version  string     `yaml:"version" json:"version"`
+	Server   ServerCfg  `yaml:"server" json:"server"`
+	Admin    AdminCfg   `yaml:"admin" json:"admin"`
+	Cluster  ClusterCfg `yaml:"cluster,omitempty" json:"cluster,omitempty"`
+	Services []Service  `yaml:"services" json:"services"`
+	Routes   []Route    `yaml:"routes" json:"routes"`
+	Logging  LogCfg     `yaml:"logging" json:"logging"`
+}
+
+// ClusterCfg configures optional external stores for multi-node deployments.
+type ClusterCfg struct {
+	RedisURL    string `yaml:"redis_url,omitempty" json:"redis_url,omitempty"`
+	PostgresDSN string `yaml:"postgres_dsn,omitempty" json:"postgres_dsn,omitempty"`
 }
 
 // ServerCfg controls the public data-plane listener and HTTP protections.

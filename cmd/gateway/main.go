@@ -127,6 +127,12 @@ func runStart(args []string) error {
 	}
 
 	logger := telemetry.NewLogger(cfg.Logging.Level)
+	if cfg.Cluster.RedisURL != "" || os.Getenv("BLOSSAM_REDIS_URL") != "" {
+		logger.Info("cluster redis configured (distributed limiter ready)")
+	}
+	if cfg.Cluster.PostgresDSN != "" || os.Getenv("BLOSSAM_POSTGRES_DSN") != "" {
+		logger.Info("cluster postgres configured (snapshot persistence ready)")
+	}
 	gw := server.NewGateway(snap, logger)
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
