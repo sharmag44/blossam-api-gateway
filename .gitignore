@@ -1,4 +1,23 @@
+# Binaries & build artifacts
 bin/
+dist/
 *.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+*.test
 *.out
+
+# Environment & secrets
 .env
+.env.*
+*.pem
+*.key
+*.crt
+
+# IDE & OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
