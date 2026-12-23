@@ -1,17 +1,18 @@
 package admin
 
 import (
-	_ "embed"
+	"embed"
 	"encoding/json"
 	"fmt"
 	"io"
+	"io/fs"
 	"net/http"
 	"strings"
 	"time"
 )
 
-//go:embed index.html
-var dashboardHTML []byte
+//go:embed all:dist
+var dashboardFS embed.FS
 
 // SnapshotProvider supplies read-only runtime state and hot-reload hooks to the Admin API.
 type SnapshotProvider interface {
@@ -29,15 +30,9 @@ type SnapshotProvider interface {
 func NewHandler(provider SnapshotProvider) http.Handler {
 	mux := http.NewServeMux()
 
-	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/" {
-			http.NotFound(w, r)
-			return
-		}
-		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		w.WriteHeader(http.StatusOK)
-		_, _ = w.Write(dashboardHTML)
-	})
+	if sub, err := fs.Sub(dashboardFS, "dist"); err == nil {
+		mux.Handle("/", http.FileServer(http.FS(sub)))
+	}
 
 	mux.HandleFunc("/healthz", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})

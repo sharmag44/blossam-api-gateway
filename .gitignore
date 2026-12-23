@@ -1,6 +1,8 @@
 # Binaries & build artifacts
 bin/
 dist/
+node_modules/
+dashboard/dist/
 *.exe
 *.exe~
 *.dll
