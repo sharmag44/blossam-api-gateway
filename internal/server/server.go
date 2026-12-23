@@ -262,6 +262,12 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		g.logRequest(reqID, r, http.StatusBadRequest, start, "", "")
 		return
 	}
+	if blocked, rule := security.CheckWAF(r); blocked {
+		g.logger.Warn("waf blocked request", "request_id", reqID, "rule", rule, "path", r.URL.Path)
+		writeJSONError(w, http.StatusForbidden, "waf_blocked", "request blocked by security rule")
+		g.logRequest(reqID, r, http.StatusForbidden, start, "", "")
+		return
+	}
 
 	// Enforce maximum request body size.
 	r.Body = http.MaxBytesReader(w, r.Body, snap.Config.Server.MaxBodyBytes)
