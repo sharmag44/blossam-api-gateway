@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Blossam Gateway Console</title>
+  <style>
+    :root {
+      --bg: #0b1020;
+      --panel: #131b31;
+      --panel-2: #18223d;
+      --border: #263253;
+      --text: #e6ecff;
+      --muted: #93a3c8;
+      --accent: #6c8cff;
+      --ok: #34d399;
+      --warn: #fbbf24;
+      --err: #f87171;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 16px 24px;
+      border-bottom: 1px solid var(--border);
+      background: rgba(19, 27, 49, 0.9);
+      position: sticky;
+      top: 0;
+      backdrop-filter: blur(8px);
+    }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 16px; }
+    .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 10px var(--ok); }
+    .badge {
+      font-size: 12px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(52, 211, 153, 0.14);
+      color: var(--ok);
+      border: 1px solid rgba(52, 211, 153, 0.3);
+    }
+    .badge.warn { background: rgba(251, 191, 36, 0.14); color: var(--warn); border-color: rgba(251, 191, 36, 0.3); }
+    .badge.err { background: rgba(248, 113, 113, 0.14); color: var(--err); border-color: rgba(248, 113, 113, 0.3); }
+    main { max-width: 1180px; margin: 0 auto; padding: 24px; display: grid; gap: 20px; }
+    .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 14px; }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+    }
+    .kpi-label { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; }
+    .kpi-val { font-size: 26px; font-weight: 700; margin-top: 6px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 16px; }
+    h2 { margin: 0 0 12px; font-size: 15px; font-weight: 600; color: var(--text); display: flex; justify-content: space-between; align-items: center; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); font-weight: 500; font-size: 12px; }
+    code { background: var(--panel-2); padding: 2px 6px; border-radius: 6px; font-size: 12px; color: #c7d6ff; }
+    textarea {
+      width: 100%;
+      min-height: 220px;
+      background: #0d1324;
+      color: #dbe6ff;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12.5px;
+      resize: vertical;
+    }
+    .actions { display: flex; gap: 10px; margin-top: 12px; align-items: center; flex-wrap: wrap; }
+    button {
+      background: var(--accent);
+      color: #081028;
+      font-weight: 600;
+      border: none;
+      border-radius: 8px;
+      padding: 8px 14px;
+      cursor: pointer;
+      font-size: 13px;
+    }
+    button.secondary {
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    button:hover { opacity: 0.92; }
+    .msg { font-size: 13px; color: var(--muted); }
+    .msg.ok { color: var(--ok); }
+    .msg.err { color: var(--err); }
+    .muted { color: var(--muted); font-size: 12px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand"><span class="dot" id="status-dot"></span> Blossam Gateway Console</div>
+    <div style="display:flex;gap:10px;align-items:center;">
+      <span class="badge" id="ready-badge">Checking…</span>
+      <button class="secondary" onclick="refreshAll()">Refresh</button>
+    </div>
+  </header>
+
+  <main>
+    <section class="kpis">
+      <div class="card"><div class="kpi-label">Total Requests</div><div class="kpi-val" id="m-total">0</div></div>
+      <div class="card"><div class="kpi-label">2xx Responses</div><div class="kpi-val" id="m-2xx" style="color:var(--ok)">0</div></div>
+      <div class="card"><div class="kpi-label">4xx Responses</div><div class="kpi-val" id="m-4xx" style="color:var(--warn)">0</div></div>
+      <div class="card"><div class="kpi-label">5xx Responses</div><div class="kpi-val" id="m-5xx" style="color:var(--err)">0</div></div>
+      <div class="card"><div class="kpi-label">Rate Limited (429)</div><div class="kpi-val" id="m-rl">0</div></div>
+      <div class="card"><div class="kpi-label">Circuit Open (503)</div><div class="kpi-val" id="m-cb">0</div></div>
+    </section>
+
+    <section class="grid-2">
+      <div class="card">
+        <h2>Upstream Services <span class="muted" id="svc-count">0</span></h2>
+        <table>
+          <thead><tr><th>Name</th><th>Load Balancer</th><th>Upstreams</th><th>Circuit Breaker</th></tr></thead>
+          <tbody id="services-body"><tr><td colspan="4" class="muted">Loading…</td></tr></tbody>
+        </table>
+      </div>
+
+      <div class="card">
+        <h2>Active Routes <span class="muted" id="rt-count">0</span></h2>
+        <table>
+          <thead><tr><th>Name</th><th>Path</th><th>Match</th><th>Service</th></tr></thead>
+          <tbody id="routes-body"><tr><td colspan="4" class="muted">Loading…</td></tr></tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Live Config Validation &amp; Hot Reload <span class="muted">YAML</span></h2>
+      <textarea id="cfg-editor" spellcheck="false">version: "1"
+
+services:
+  - name: user-service
+    load_balancer: round_robin
+    upstreams:
+      - url: "http://127.0.0.1:3001"
+      - url: "http://127.0.0.1:3002"
+
+routes:
+  - name: users
+    path: "/api/users"
+    match: prefix
+    service: user-service
+</textarea>
+      <div class="actions">
+        <button class="secondary" onclick="validateCfg()">Validate Config</button>
+        <button onclick="applyCfg()">Apply &amp; Hot Reload</button>
+        <span class="msg" id="cfg-msg"></span>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    function parseProm(text) {
+      const out = {};
+      for (const line of text.split('\n')) {
+        if (!line || line.startsWith('#')) continue;
+        const [k, v] = line.trim().split(/\s+/);
+        if (k && v !== undefined) out[k] = Number(v);
+      }
+      return out;
+    }
+
+    async function refreshAll() {
+      try {
+        const [readyRes, metricsRes, svcRes, rtRes] = await Promise.all([
+          fetch('/readyz'),
+          fetch('/metrics'),
+          fetch('/api/v1/services'),
+          fetch('/api/v1/routes'),
+        ]);
+
+        const badge = document.getElementById('ready-badge');
+        const dot = document.getElementById('status-dot');
+        if (readyRes.ok) {
+          badge.textContent = 'Ready';
+          badge.className = 'badge';
+          dot.style.background = 'var(--ok)';
+        } else {
+          badge.textContent = 'Not Ready';
+          badge.className = 'badge err';
+          dot.style.background = 'var(--err)';
+        }
+
+        const m = parseProm(await metricsRes.text());
+        document.getElementById('m-total').textContent = m.blossam_requests_total ?? 0;
+        document.getElementById('m-2xx').textContent = m.blossam_responses_2xx_total ?? 0;
+        document.getElementById('m-4xx').textContent = m.blossam_responses_4xx_total ?? 0;
+        document.getElementById('m-5xx').textContent = m.blossam_responses_5xx_total ?? 0;
+        document.getElementById('m-rl').textContent = m.blossam_rate_limited_total ?? 0;
+        document.getElementById('m-cb').textContent = m.blossam_circuit_open_total ?? 0;
+
+        const svcs = await svcRes.json();
+        document.getElementById('svc-count').textContent = svcs.length;
+        document.getElementById('services-body').innerHTML = svcs.length
+          ? svcs.map(s => {
+              const cls = s.circuit_breaker === 'open' ? 'err' : s.circuit_breaker === 'half_open' ? 'warn' : '';
+              return `<tr><td><strong>${s.name}</strong></td><td><code>${s.load_balancer}</code></td><td>${s.upstreams}</td><td><span class="badge ${cls}">${s.circuit_breaker}</span></td></tr>`;
+            }).join('')
+          : '<tr><td colspan="4" class="muted">No services configured</td></tr>';
+
+        const rts = await rtRes.json();
+        document.getElementById('rt-count').textContent = rts.length;
+        document.getElementById('routes-body').innerHTML = rts.length
+          ? rts.map(r => `<tr><td><strong>${r.name}</strong></td><td><code>${r.path}</code></td><td>${r.match}</td><td><code>${r.service}</code></td></tr>`).join('')
+          : '<tr><td colspan="4" class="muted">No routes configured</td></tr>';
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    async function validateCfg() {
+      const msg = document.getElementById('cfg-msg');
+      msg.className = 'msg';
+      msg.textContent = 'Validating…';
+      const res = await fetch('/api/v1/config/validate', {
+        method: 'POST',
+        body: document.getElementById('cfg-editor').value,
+      });
+      const data = await res.json();
+      if (res.ok) {
+        msg.className = 'msg ok';
+        msg.textContent = 'Config is valid.';
+      } else {
+        msg.className = 'msg err';
+        msg.textContent = data.message || data.error || 'Validation failed.';
+      }
+    }
+
+    async function applyCfg() {
+      const msg = document.getElementById('cfg-msg');
+      msg.className = 'msg';
+      msg.textContent = 'Applying…';
+      const res = await fetch('/api/v1/config/apply', {
+        method: 'POST',
+        body: document.getElementById('cfg-editor').value,
+      });
+      const data = await res.json();
+      if (res.ok) {
+        msg.className = 'msg ok';
+        msg.textContent = 'Hot reload applied successfully.';
+        refreshAll();
+      } else {
+        msg.className = 'msg err';
+        msg.textContent = data.message || data.error || 'Apply failed.';
+      }
+    }
+
+    refreshAll();
+    setInterval(refreshAll, 5000);
+  </script>
+</body>
+</html>

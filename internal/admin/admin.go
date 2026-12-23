@@ -1,0 +1,104 @@
+package admin
+
+import (
+	_ "embed"
+	"encoding/json"
+	"io"
+	"net/http"
+)
+
+//go:embed index.html
+var dashboardHTML []byte
+
+// SnapshotProvider supplies read-only runtime state and hot-reload hooks to the Admin API.
+type SnapshotProvider interface {
+	Ready() bool
+	RoutesSummary() any
+	ServicesSummary() any
+	MetricsText() string
+	ValidateConfig(data []byte) error
+	ApplyConfig(data []byte) error
+}
+
+// NewHandler creates the Admin API HTTP handler.
+func NewHandler(provider SnapshotProvider) http.Handler {
+	mux := http.NewServeMux()
+
+	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/" {
+			http.NotFound(w, r)
+			return
+		}
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write(dashboardHTML)
+	})
+
+	mux.HandleFunc("/healthz", func(w http.ResponseWriter, r *http.Request) {
+		writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
+	})
+
+	mux.HandleFunc("/readyz", func(w http.ResponseWriter, r *http.Request) {
+		if !provider.Ready() {
+			writeJSON(w, http.StatusServiceUnavailable, map[string]string{"status": "not_ready"})
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]string{"status": "ready"})
+	})
+
+	mux.HandleFunc("/api/v1/routes", func(w http.ResponseWriter, r *http.Request) {
+		writeJSON(w, http.StatusOK, provider.RoutesSummary())
+	})
+
+	mux.HandleFunc("/api/v1/services", func(w http.ResponseWriter, r *http.Request) {
+		writeJSON(w, http.StatusOK, provider.ServicesSummary())
+	})
+
+	mux.HandleFunc("/metrics", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/plain; version=0.0.4; charset=utf-8")
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write([]byte(provider.MetricsText()))
+	})
+
+	mux.HandleFunc("/api/v1/config/validate", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			writeJSON(w, http.StatusMethodNotAllowed, map[string]string{"error": "method_not_allowed"})
+			return
+		}
+		body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 4<<20))
+		if err != nil {
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid_body", "message": err.Error()})
+			return
+		}
+		if err := provider.ValidateConfig(body); err != nil {
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid_config", "message": err.Error()})
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]string{"status": "valid"})
+	})
+
+	mux.HandleFunc("/api/v1/config/apply", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			writeJSON(w, http.StatusMethodNotAllowed, map[string]string{"error": "method_not_allowed"})
+			return
+		}
+		body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 4<<20))
+		if err != nil {
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid_body", "message": err.Error()})
+			return
+		}
+		if err := provider.ApplyConfig(body); err != nil {
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "apply_failed", "message": err.Error()})
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]string{"status": "applied"})
+	})
+
+	return mux
+}
+
+func writeJSON(w http.ResponseWriter, status int, v any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(v)
+}
