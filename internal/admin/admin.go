@@ -18,6 +18,8 @@ type SnapshotProvider interface {
 	MetricsText() string
 	ValidateConfig(data []byte) error
 	ApplyConfig(data []byte) error
+	ConfigHistory() any
+	RollbackConfig(id string) error
 }
 
 // NewHandler creates the Admin API HTTP handler.
@@ -92,6 +94,23 @@ func NewHandler(provider SnapshotProvider) http.Handler {
 			return
 		}
 		writeJSON(w, http.StatusOK, map[string]string{"status": "applied"})
+	})
+
+	mux.HandleFunc("/api/v1/config/history", func(w http.ResponseWriter, r *http.Request) {
+		writeJSON(w, http.StatusOK, provider.ConfigHistory())
+	})
+
+	mux.HandleFunc("/api/v1/config/rollback", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			writeJSON(w, http.StatusMethodNotAllowed, map[string]string{"error": "method_not_allowed"})
+			return
+		}
+		id := r.URL.Query().Get("id")
+		if err := provider.RollbackConfig(id); err != nil {
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "rollback_failed", "message": err.Error()})
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]string{"status": "rolled_back"})
 	})
 
 	return mux

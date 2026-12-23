@@ -131,6 +131,7 @@ func CompileSnapshot(cfg *config.Config) (*RuntimeSnapshot, error) {
 // Gateway is the core HTTP data-plane server supporting atomic config reloads.
 type Gateway struct {
 	snapshot atomic.Pointer[RuntimeSnapshot]
+	history  *snapshotHistory
 	logger   *slog.Logger
 	metrics  *telemetry.Metrics
 }
@@ -138,6 +139,7 @@ type Gateway struct {
 // NewGateway creates a new Gateway loaded with an initial snapshot.
 func NewGateway(initial *RuntimeSnapshot, logger *slog.Logger) *Gateway {
 	g := &Gateway{
+		history: newSnapshotHistory(20),
 		logger:  logger,
 		metrics: &telemetry.Metrics{},
 	}
@@ -177,8 +179,23 @@ func (g *Gateway) ApplyConfig(data []byte) error {
 		return err
 	}
 	g.Reload(snap)
+	g.history.record(data, len(cfg.Services), len(cfg.Routes))
 	g.logger.Info("configuration reloaded", "services", len(cfg.Services), "routes", len(cfg.Routes))
 	return nil
+}
+
+// ConfigHistory returns recorded configuration snapshot metadata.
+func (g *Gateway) ConfigHistory() any {
+	return g.history.list()
+}
+
+// RollbackConfig restores the previous snapshot or a specific snapshot ID.
+func (g *Gateway) RollbackConfig(id string) error {
+	raw, ok := g.history.find(id)
+	if !ok {
+		return fmt.Errorf("snapshot %q not found", id)
+	}
+	return g.ApplyConfig(raw)
 }
 
 // Ready reports whether the gateway has a valid compiled snapshot loaded.
