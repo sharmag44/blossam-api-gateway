@@ -254,14 +254,20 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	// Select upstream target.
+	// Select upstream target (sticky for Socket.IO sid query param or io cookie).
 	pool, ok := snap.Pools[rt.Service]
 	if !ok {
 		writeJSONError(w, http.StatusBadGateway, "service_unavailable", "target service not found")
 		g.logRequest(reqID, r, http.StatusBadGateway, start, rt.Name, "")
 		return
 	}
-	target := pool.Next()
+	stickyKey := r.URL.Query().Get("sid")
+	if stickyKey == "" {
+		if c, err := r.Cookie("io"); err == nil {
+			stickyKey = c.Value
+		}
+	}
+	target := pool.NextWithKey(stickyKey)
 	if target == nil {
 		writeJSONError(w, http.StatusBadGateway, "no_healthy_upstream", "no healthy upstream available")
 		g.logRequest(reqID, r, http.StatusBadGateway, start, rt.Name, "")
