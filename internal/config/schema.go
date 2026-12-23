@@ -76,9 +76,19 @@ type Route struct {
 // PluginCfg holds per-route security, auth, and traffic protection settings.
 type PluginCfg struct {
 	APIKey    *APIKeyCfg    `yaml:"api_key,omitempty" json:"api_key,omitempty"`
+	JWT       *JWTCfg       `yaml:"jwt,omitempty" json:"jwt,omitempty"`
 	CORS      *CORSCfg      `yaml:"cors,omitempty" json:"cors,omitempty"`
 	IPFilter  *IPFilterCfg  `yaml:"ip_filter,omitempty" json:"ip_filter,omitempty"`
 	RateLimit *RateLimitCfg `yaml:"rate_limit,omitempty" json:"rate_limit,omitempty"`
+}
+
+// JWTCfg configures JWT bearer verification (static HMAC secret or JWKS URL) and RBAC scopes.
+type JWTCfg struct {
+	Issuer         string   `yaml:"issuer,omitempty" json:"issuer,omitempty"`
+	Audience       string   `yaml:"audience,omitempty" json:"audience,omitempty"`
+	JWKSURL        string   `yaml:"jwks_url,omitempty" json:"jwks_url,omitempty"`
+	Secret         string   `yaml:"secret,omitempty" json:"secret,omitempty"` // HS256 shared secret
+	RequiredScopes []string `yaml:"required_scopes,omitempty" json:"required_scopes,omitempty"`
 }
 
 // APIKeyCfg configures header-based API key authentication.

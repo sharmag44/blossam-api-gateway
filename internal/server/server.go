@@ -26,6 +26,7 @@ import (
 // RoutePlugins holds pre-compiled middleware instances for a single route.
 type RoutePlugins struct {
 	APIKey    *authentication.APIKeyAuth
+	JWT       *authentication.JWTAuth
 	IPFilter  *security.IPFilter
 	CORS      *config.CORSCfg
 	RateLimit *ratelimit.TokenBucket
@@ -66,6 +67,7 @@ func CompileSnapshot(cfg *config.Config) (*RuntimeSnapshot, error) {
 	for _, rt := range cfg.Routes {
 		rp := &RoutePlugins{
 			APIKey: authentication.NewAPIKeyAuth(rt.Plugins.APIKey),
+			JWT:    authentication.NewJWTAuth(rt.Plugins.JWT),
 			CORS:   rt.Plugins.CORS,
 		}
 		if rt.Plugins.IPFilter != nil {
@@ -228,6 +230,17 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			writeJSONError(w, http.StatusUnauthorized, "unauthorized", "invalid or missing API key")
 			g.logRequest(reqID, r, http.StatusUnauthorized, start, rt.Name, "")
 			return
+		}
+		if rp.JWT != nil {
+			if _, err := rp.JWT.Verify(r); err != nil {
+				status := http.StatusUnauthorized
+				if err == authentication.ErrMissingScope {
+					status = http.StatusForbidden
+				}
+				writeJSONError(w, status, "jwt_error", err.Error())
+				g.logRequest(reqID, r, status, start, rt.Name, "")
+				return
+			}
 		}
 		if rp.RateLimit != nil {
 			res := rp.RateLimit.Allow(r.RemoteAddr)
