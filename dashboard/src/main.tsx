@@ -1,21 +1,10 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import type { Point } from './TrafficChart';
+import type { Point, StreamData, View } from './types';
+import { styles } from './styles';
+import { RoutesTable, ServicesTable } from './components/Tables';
 
 const TrafficChart = lazy(() => import('./TrafficChart'));
-
-type View = 'overview' | 'services' | 'routes' | 'config' | 'snapshots';
-type Service = { name: string; load_balancer: string; upstreams: number; circuit_breaker: string };
-type Route = { name: string; path: string; match: string; service: string };
-type Snapshot = { id: string; applied_at: string; services: number; routes: number };
-type StreamData = {
-  ready: boolean;
-  ts: string;
-  metrics: Record<string, number>;
-  services: Service[];
-  routes: Route[];
-  history: Snapshot[];
-};
 
 const starterYAML = `version: "1"
 
@@ -33,40 +22,12 @@ routes:
     service: user-service
 `;
 
-const styles = {
-  shell: { display: 'flex', height: '100vh', background: '#090c14', color: '#f1f5f9', fontFamily: 'Inter, system-ui, sans-serif', fontSize: 13.5 },
-  aside: { width: 240, minWidth: 240, background: '#0d1220', borderRight: '1px solid #1e293b', display: 'flex', flexDirection: 'column' as const, padding: '16px 12px', gap: 4 },
-  main: { flex: 1, display: 'flex', flexDirection: 'column' as const, minWidth: 0, overflow: 'hidden' },
-  header: { height: 60, padding: '0 24px', borderBottom: '1px solid #1e293b', background: 'rgba(13,18,32,0.9)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexShrink: 0 },
-  content: { flex: 1, overflowY: 'auto' as const, padding: 24, display: 'flex', flexDirection: 'column' as const, gap: 18 },
-  card: { background: '#111827', border: '1px solid #1e293b', borderRadius: 12, padding: 18 },
-  pill: (color: 'ok' | 'warn' | 'err') => {
-    const map = {
-      ok: { bg: 'rgba(16,185,129,0.14)', fg: '#10b981', bd: 'rgba(16,185,129,0.28)' },
-      warn: { bg: 'rgba(245,158,11,0.14)', fg: '#f59e0b', bd: 'rgba(245,158,11,0.28)' },
-      err: { bg: 'rgba(239,68,68,0.14)', fg: '#ef4444', bd: 'rgba(239,68,68,0.28)' },
-    }[color];
-    return { display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 500, padding: '4px 10px', borderRadius: 999, background: map.bg, color: map.fg, border: `1px solid ${map.bd}` };
-  },
-  code: { background: '#0a0f1c', border: '1px solid #1e293b', padding: '2px 7px', borderRadius: 6, fontSize: 12, color: '#c7d2fe', fontFamily: 'ui-monospace, monospace' },
-  btn: (secondary = false) => ({
-    background: secondary ? '#172033' : '#6366f1',
-    color: secondary ? '#f1f5f9' : '#fff',
-    border: secondary ? '1px solid #1e293b' : 'none',
-    borderRadius: 8,
-    padding: '7px 14px',
-    fontWeight: 600,
-    fontSize: 12.5,
-    cursor: 'pointer',
-  }),
-};
-
 function App() {
   const [view, setView] = useState<View>('overview');
   const [live, setLive] = useState(false);
   const [data, setData] = useState<StreamData | null>(null);
   const [series, setSeries] = useState<Point[]>([]);
-  const [prevTotal, setPrevTotal] = useState<number | null>(null);
+  const [, setPrevTotal] = useState<number | null>(null);
   const [query, setQuery] = useState('');
   const [yaml, setYaml] = useState(starterYAML);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -167,38 +128,6 @@ function App() {
     notify(true, 'YAML copied to clipboard.');
   }
 
-  const ServicesTable = () => (
-    <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
-      <thead><tr style={{ color: '#94a3b8', fontSize: 11.5, textTransform: 'uppercase' }}><th style={{ textAlign: 'left', padding: 10 }}>Name</th><th style={{ textAlign: 'left', padding: 10 }}>Strategy</th><th style={{ textAlign: 'left', padding: 10 }}>Upstreams</th><th style={{ textAlign: 'left', padding: 10 }}>Breaker</th></tr></thead>
-      <tbody>
-        {services.length ? services.map((s) => (
-          <tr key={s.name} style={{ borderTop: '1px solid #1e293b' }}>
-            <td style={{ padding: 10 }}><strong>{s.name}</strong></td>
-            <td style={{ padding: 10 }}><code style={styles.code}>{s.load_balancer}</code></td>
-            <td style={{ padding: 10 }}>{s.upstreams}</td>
-            <td style={{ padding: 10 }}><span style={styles.pill(s.circuit_breaker === 'open' ? 'err' : s.circuit_breaker === 'half_open' ? 'warn' : 'ok')}>● {s.circuit_breaker}</span></td>
-          </tr>
-        )) : <tr><td colSpan={4} style={{ padding: 12, color: '#94a3b8' }}>No matching services</td></tr>}
-      </tbody>
-    </table>
-  );
-
-  const RoutesTable = () => (
-    <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
-      <thead><tr style={{ color: '#94a3b8', fontSize: 11.5, textTransform: 'uppercase' }}><th style={{ textAlign: 'left', padding: 10 }}>Name</th><th style={{ textAlign: 'left', padding: 10 }}>Path</th><th style={{ textAlign: 'left', padding: 10 }}>Match</th><th style={{ textAlign: 'left', padding: 10 }}>Service</th></tr></thead>
-      <tbody>
-        {routes.length ? routes.map((r) => (
-          <tr key={r.name} style={{ borderTop: '1px solid #1e293b' }}>
-            <td style={{ padding: 10 }}><strong>{r.name}</strong></td>
-            <td style={{ padding: 10 }}><code style={styles.code}>{r.path}</code></td>
-            <td style={{ padding: 10 }}>{r.match}</td>
-            <td style={{ padding: 10 }}><code style={styles.code}>{r.service}</code></td>
-          </tr>
-        )) : <tr><td colSpan={4} style={{ padding: 12, color: '#94a3b8' }}>No matching routes</td></tr>}
-      </tbody>
-    </table>
-  );
-
   return (
     <div style={styles.shell}>
       <aside style={styles.aside}>
@@ -274,21 +203,21 @@ function App() {
                     <strong>Services Health</strong>
                     <button style={styles.btn(true)} onClick={() => setView('services')}>View all</button>
                   </div>
-                  <ServicesTable />
+                  <ServicesTable services={services} />
                 </div>
                 <div style={styles.card}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 10 }}>
                     <strong>Active Routes</strong>
                     <button style={styles.btn(true)} onClick={() => setView('routes')}>View all</button>
                   </div>
-                  <RoutesTable />
+                  <RoutesTable routes={routes} />
                 </div>
               </div>
             </>
           )}
 
-          {view === 'services' && <div style={styles.card}><ServicesTable /></div>}
-          {view === 'routes' && <div style={styles.card}><RoutesTable /></div>}
+          {view === 'services' && <div style={styles.card}><ServicesTable services={services} /></div>}
+          {view === 'routes' && <div style={styles.card}><RoutesTable routes={routes} /></div>}
 
           {view === 'config' && (
             <div style={styles.card}>
