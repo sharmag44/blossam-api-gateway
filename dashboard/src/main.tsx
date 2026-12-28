@@ -1,17 +1,10 @@
-import { useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import {
-  ResponsiveContainer,
-  AreaChart,
-  Area,
-  XAxis,
-  YAxis,
-  Tooltip,
-  CartesianGrid,
-} from 'recharts';
+import type { Point } from './TrafficChart';
+
+const TrafficChart = lazy(() => import('./TrafficChart'));
 
 type View = 'overview' | 'services' | 'routes' | 'config' | 'snapshots';
-type Point = { time: string; rps: number; total: number };
 type Service = { name: string; load_balancer: string; upstreams: number; circuit_breaker: string };
 type Route = { name: string; path: string; match: string; service: string };
 type Snapshot = { id: string; applied_at: string; services: number; routes: number };
@@ -270,15 +263,9 @@ function App() {
                   <strong style={{ fontSize: 14 }}>Live Traffic Rate (Requests / sec)</strong>
                   <span style={{ fontSize: 12, color: '#94a3b8' }}>Last 40 seconds · SSE stream</span>
                 </div>
-                <ResponsiveContainer width="100%" height="88%">
-                  <AreaChart data={series}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
-                    <XAxis dataKey="time" stroke="#64748b" fontSize={11} />
-                    <YAxis stroke="#64748b" fontSize={11} allowDecimals={false} />
-                    <Tooltip contentStyle={{ background: '#0b1121', border: '1px solid #1e293b', borderRadius: 8 }} labelStyle={{ color: '#94a3b8' }} />
-                    <Area type="monotone" dataKey="rps" stroke="#818cf8" fill="#6366f1" fillOpacity={0.28} strokeWidth={2.5} />
-                  </AreaChart>
-                </ResponsiveContainer>
+                <Suspense fallback={<div style={{ color: '#94a3b8', fontSize: 13, padding: 24 }}>Loading live chart…</div>}>
+                  <TrafficChart data={series} />
+                </Suspense>
               </div>
 
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(360px, 1fr))', gap: 16 }}>
