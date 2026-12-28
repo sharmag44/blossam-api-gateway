@@ -215,8 +215,10 @@
             One declarative YAML file controls listeners, upstreams, health checks, circuit breakers, JWT/API keys, CORS, and rate limits. No Redis or PostgreSQL required to start.
           </p>
           <p style="color:var(--muted);font-size:14px;">
-            Run locally with <code>./bin/gateway start --config examples/gateway.yaml</code> or with <code>docker compose up --build</code>.
+            Run locally with <code>./bin/gateway start --config examples/gateway.yaml</code>, with <code>docker compose up --build</code>, or pull the image from Docker Hub:
           </p>
+          <pre style="margin-top:12px;">docker run -p 8080:8080 -p 127.0.0.1:9090:9090 \
+  sharmag44/blossam-api-gateway:latest</pre>
         </div>
         <pre>version: "1"
 
