@@ -5,26 +5,27 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Blossam Gateway — Lightweight, Security-First API Gateway in Go</title>
   <link rel="icon" type="image/svg+xml" href="./logo.svg" />
-  <meta name="description" content="A lightweight, security-first open-source API Gateway written in Go with zero mandatory databases, atomic hot reload, built-in resilience, and an embedded React console." />
+  <meta name="description" content="Lightweight, security-first open-source API Gateway in Go. 6.6 MB Docker image, zero mandatory databases, atomic hot reload, built-in resilience, and embedded React console." />
   <style>
     :root {
-      --bg: #070a12;
-      --panel: #0f1629;
-      --panel-2: #141d35;
-      --border: #202c4d;
-      --text: #f1f5f9;
+      --bg: #05070e;
+      --surface: #0c111d;
+      --surface-2: #111827;
+      --border: rgba(148, 163, 184, 0.14);
+      --text: #f8fafc;
       --muted: #94a3b8;
-      --accent: #6366f1;
-      --accent-2: #22d3ee;
-      --ok: #10b981;
+      --indigo: #6366f1;
+      --cyan: #22d3ee;
+      --green: #10b981;
     }
     * { box-sizing: border-box; }
     html { scroll-behavior: smooth; }
     body {
       margin: 0;
-      font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
       background:
-        radial-gradient(900px 420px at 50% -10%, rgba(99, 102, 241, 0.22), transparent 60%),
+        radial-gradient(1000px 500px at 50% -15%, rgba(99, 102, 241, 0.28), transparent 65%),
+        radial-gradient(700px 400px at 85% 20%, rgba(34, 211, 238, 0.12), transparent 60%),
         var(--bg);
       color: var(--text);
       line-height: 1.6;
@@ -34,119 +35,149 @@
 
     /* Nav */
     nav {
-      position: sticky; top: 0; z-index: 20;
-      backdrop-filter: blur(12px);
-      background: rgba(7, 10, 18, 0.8);
+      position: sticky; top: 0; z-index: 50;
+      background: rgba(5, 7, 14, 0.75);
+      backdrop-filter: blur(14px);
       border-bottom: 1px solid var(--border);
     }
-    .nav-inner {
-      display: flex; align-items: center; justify-content: space-between;
-      height: 64px;
-    }
-    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 16px; }
-    .logo {
-      width: 30px; height: 30px; border-radius: 9px;
-      background: linear-gradient(135deg, var(--accent), var(--accent-2));
-      display: grid; place-items: center; font-weight: 800; color: #fff; font-size: 14px;
-    }
-    .nav-links { display: flex; align-items: center; gap: 22px; font-size: 14px; color: var(--muted); }
+    .nav-inner { display: flex; align-items: center; justify-content: space-between; height: 64px; }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 16px; letter-spacing: -0.02em; }
+    .brand img { width: 28px; height: 28px; border-radius: 7px; }
+    .nav-links { display: flex; align-items: center; gap: 24px; font-size: 14px; color: var(--muted); }
     .nav-links a:hover { color: var(--text); }
 
-    /* Buttons */
-    .btn {
-      display: inline-flex; align-items: center; gap: 8px;
-      padding: 10px 18px; border-radius: 10px; font-weight: 600; font-size: 14px;
-      border: 1px solid transparent; cursor: pointer; transition: transform 0.15s ease, opacity 0.15s ease;
-    }
-    .btn:hover { transform: translateY(-1px); opacity: 0.95; }
-    .btn-primary { background: linear-gradient(135deg, var(--accent), #4f46e5); color: #fff; }
-    .btn-ghost { background: var(--panel); border-color: var(--border); color: var(--text); }
-
     /* Hero */
-    .hero { text-align: center; padding: 84px 0 56px; }
-    .eyebrow {
-      display: inline-flex; align-items: center; gap: 8px;
-      font-size: 12.5px; color: #a5b4fc;
-      background: rgba(99, 102, 241, 0.12);
+    .hero { text-align: center; padding: 92px 0 64px; }
+    .pills { display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; margin-bottom: 24px; }
+    .pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 5px 12px; border-radius: 999px; font-size: 12px; font-weight: 500;
+      background: rgba(99, 102, 241, 0.12); color: #c7d2fe;
       border: 1px solid rgba(99, 102, 241, 0.3);
-      padding: 5px 12px; border-radius: 999px; margin-bottom: 22px;
     }
+    .pill.green { background: rgba(16, 185, 129, 0.12); color: #6ee7b7; border-color: rgba(16, 185, 129, 0.3); }
     h1 {
-      font-size: clamp(34px, 5vw, 56px);
-      line-height: 1.08; letter-spacing: -0.03em; margin: 0 auto 18px; max-width: 820px;
+      font-size: clamp(38px, 6vw, 64px);
+      line-height: 1.05; letter-spacing: -0.035em;
+      margin: 0 auto 20px; max-width: 820px;
     }
     .grad {
-      background: linear-gradient(135deg, #a5b4fc, #22d3ee);
+      background: linear-gradient(120deg, #a5b4fc 0%, #6366f1 45%, #22d3ee 100%);
       -webkit-background-clip: text; background-clip: text; color: transparent;
     }
-    .lead { color: var(--muted); font-size: 18px; max-width: 680px; margin: 0 auto 30px; }
+    .lead { color: var(--muted); font-size: 18px; max-width: 660px; margin: 0 auto 32px; }
     .cta-row { display: flex; justify-content: center; gap: 12px; flex-wrap: wrap; }
+    .btn {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 11px 20px; border-radius: 10px; font-weight: 600; font-size: 14px;
+      border: 1px solid transparent; cursor: pointer; transition: all 0.16s ease;
+    }
+    .btn:hover { transform: translateY(-1px); }
+    .btn-primary {
+      background: linear-gradient(135deg, var(--indigo), #4f46e5);
+      color: #fff; box-shadow: 0 10px 30px rgba(99, 102, 241, 0.28);
+    }
+    .btn-ghost { background: var(--surface); border-color: var(--border); color: var(--text); }
 
-    /* Quick install bar */
-    .cmd-bar {
-      display: inline-flex; align-items: center; gap: 12px;
-      margin-top: 28px; padding: 10px 14px;
-      background: var(--panel); border: 1px solid var(--border); border-radius: 10px;
-      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 13px; color: #c7d2fe;
-      max-width: 100%; overflow-x: auto;
+    /* Stats */
+    .stats {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 12px; margin: 48px auto 0; max-width: 840px;
     }
-    .copy-btn {
-      background: var(--panel-2); color: var(--text); border: 1px solid var(--border);
-      padding: 4px 10px; border-radius: 6px; font-size: 12px; cursor: pointer;
+    .stat {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 14px; padding: 18px; text-align: center;
     }
+    .stat strong { display: block; font-size: 24px; letter-spacing: -0.02em; }
+    .stat span { color: var(--muted); font-size: 12.5px; }
 
     /* Sections */
-    section { padding: 52px 0; }
-    .sec-title { text-align: center; font-size: 28px; margin: 0 0 10px; letter-spacing: -0.02em; }
-    .sec-sub { text-align: center; color: var(--muted); margin: 0 auto 36px; max-width: 620px; font-size: 15px; }
+    section { padding: 64px 0; }
+    .sec-head { text-align: center; margin-bottom: 36px; }
+    .sec-head h2 { font-size: 32px; letter-spacing: -0.025em; margin: 0 0 10px; }
+    .sec-head p { color: var(--muted); margin: 0 auto; max-width: 600px; font-size: 15.5px; }
 
-    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
-    .card {
-      background: var(--panel); border: 1px solid var(--border);
-      border-radius: 14px; padding: 22px;
+    /* Tabs */
+    .tabs-wrap {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 16px; overflow: hidden;
     }
+    .tabs-bar {
+      display: flex; align-items: center; justify-content: space-between;
+      border-bottom: 1px solid var(--border); padding: 0 14px; flex-wrap: wrap;
+      background: rgba(17, 24, 39, 0.6);
+    }
+    .tab-btns { display: flex; gap: 4px; }
+    .tab-btn {
+      background: transparent; border: none; color: var(--muted);
+      padding: 13px 16px; font-size: 13.5px; font-weight: 600; cursor: pointer;
+      border-bottom: 2px solid transparent;
+    }
+    .tab-btn.active { color: #a5b4fc; border-bottom-color: var(--indigo); }
+    .copy-btn {
+      background: var(--surface-2); color: var(--text); border: 1px solid var(--border);
+      padding: 5px 12px; border-radius: 7px; font-size: 12px; cursor: pointer;
+    }
+    .tab-panel { display: none; padding: 20px; }
+    .tab-panel.active { display: block; }
+    pre {
+      margin: 0; padding: 16px; background: #04060b;
+      border: 1px solid var(--border); border-radius: 10px;
+      overflow-x: auto; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 13px; color: #dbeafe; line-height: 1.55;
+    }
+    .hint { color: var(--muted); font-size: 13px; margin: 12px 2px 0; }
+
+    /* Feature Grid */
+    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 16px; }
+    .card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 14px; padding: 22px; transition: border-color 0.16s ease;
+    }
+    .card:hover { border-color: rgba(99, 102, 241, 0.45); }
     .card h3 { margin: 0 0 8px; font-size: 16px; }
     .card p { margin: 0; color: var(--muted); font-size: 14px; }
     .tag {
       display: inline-block; font-size: 11px; font-weight: 600;
       padding: 2px 8px; border-radius: 999px; margin-bottom: 10px;
-      background: rgba(16, 185, 129, 0.14); color: var(--ok);
-      border: 1px solid rgba(16, 185, 129, 0.28);
+      background: rgba(99, 102, 241, 0.14); color: #a5b4fc;
     }
 
-    pre {
-      background: #060911; border: 1px solid var(--border);
-      border-radius: 12px; padding: 18px; overflow-x: auto;
+    /* Table */
+    .table-wrap {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 14px; overflow-x: auto;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    th, td { text-align: left; padding: 12px 16px; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em; }
+    tr:last-child td { border-bottom: none; }
+    code {
+      background: rgba(99, 102, 241, 0.12); color: #c7d2fe;
+      padding: 2px 6px; border-radius: 5px; font-size: 12.5px;
       font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      font-size: 13px; color: #dbeafe; margin: 0;
-    }
-    .split { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 22px; align-items: center; }
-
-    .arch-box {
-      background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 22px;
-      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12.5px; color: #cbd5e1;
-      white-space: pre; overflow-x: auto;
     }
 
     footer {
       border-top: 1px solid var(--border);
-      padding: 28px 0 40px; margin-top: 40px;
+      padding: 32px 0 44px; margin-top: 32px;
       color: var(--muted); font-size: 13.5px;
     }
-    .foot-inner { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; }
+    .foot-inner { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px; }
   </style>
 </head>
 <body>
   <nav>
     <div class="container nav-inner">
       <a class="brand" href="#">
-        <div class="logo">B</div>
+        <img src="./logo.svg" alt="Blossam Gateway Logo" />
         <span>Blossam Gateway</span>
       </a>
       <div class="nav-links">
+        <a href="#quickstart">Quick Start</a>
         <a href="#features">Features</a>
-        <a href="#config">Config</a>
-        <a href="#architecture">Architecture</a>
+        <a href="#api">Admin API</a>
+        <a href="https://hub.docker.com/r/sharmag44/blossam-api-gateway" target="_blank" rel="noopener">Docker Hub</a>
         <a href="https://github.com/sharmag44/blossam-api-gateway" target="_blank" rel="noopener">GitHub</a>
       </div>
     </div>
@@ -154,29 +185,91 @@
 
   <main class="container">
     <section class="hero">
-      <div class="eyebrow">Open Source · Apache 2.0 · Written in Go</div>
+      <div class="pills">
+        <span class="pill green">● Docker Hub · 6.6 MB Image</span>
+        <span class="pill">Open Source · Apache 2.0</span>
+        <span class="pill">Go 1.23 · Embedded React Console</span>
+      </div>
       <h1>Lightweight by design.<br /><span class="grad">Resilient by default.</span></h1>
       <p class="lead">
-        A security-first API Gateway in Go with zero mandatory databases, atomic zero-downtime hot reload, built-in circuit breakers, rate limiting, Prometheus metrics, and an embedded React + Recharts console.
+        A security-first API Gateway in Go with zero mandatory databases, atomic zero-downtime hot reload, built-in circuit breakers, rate limiting, Prometheus metrics, and a real-time React + Recharts console.
       </p>
       <div class="cta-row">
-        <a class="btn btn-primary" href="https://github.com/sharmag44/blossam-api-gateway" target="_blank" rel="noopener">View on GitHub</a>
-        <a class="btn btn-ghost" href="#config">Quick Start</a>
+        <a class="btn btn-primary" href="#quickstart">Get Started with Docker</a>
+        <a class="btn btn-ghost" href="https://github.com/sharmag44/blossam-api-gateway" target="_blank" rel="noopener">GitHub Repository</a>
+        <a class="btn btn-ghost" href="https://hub.docker.com/r/sharmag44/blossam-api-gateway" target="_blank" rel="noopener">Docker Hub</a>
       </div>
-      <div>
-        <div class="cmd-bar">
-          <span id="clone-cmd">git clone https://github.com/sharmag44/blossam-api-gateway.git</span>
-          <button class="copy-btn" onclick="copyCmd()">Copy</button>
+
+      <div class="stats">
+        <div class="stat"><strong>6.6 MB</strong><span>Static Alpine Docker Image</span></div>
+        <div class="stat"><strong>Zero DB</strong><span>Standalone YAML Mode</span></div>
+        <div class="stat"><strong>10 / 10</strong><span>Unit &amp; Fuzz Tests Passing</span></div>
+        <div class="stat"><strong>SSE Live</strong><span>Embedded React Console</span></div>
+      </div>
+    </section>
+
+    <section id="quickstart">
+      <div class="sec-head">
+        <h2>How to Run</h2>
+        <p>Launch Blossam Gateway in seconds with Docker, Docker Compose, or a single Go binary.</p>
+      </div>
+
+      <div class="tabs-wrap">
+        <div class="tabs-bar">
+          <div class="tab-btns">
+            <button class="tab-btn active" onclick="showTab('docker', this)">Docker Run</button>
+            <button class="tab-btn" onclick="showTab('compose', this)">Docker Compose</button>
+            <button class="tab-btn" onclick="showTab('custom', this)">Custom Config</button>
+            <button class="tab-btn" onclick="showTab('local', this)">Build from Source</button>
+          </div>
+          <button class="copy-btn" onclick="copyActive()">Copy</button>
+        </div>
+
+        <div class="tab-panel active" id="tab-docker">
+          <pre id="code-docker">docker pull sharmag44/blossam-api-gateway:latest
+
+docker run -d --name blossam-gateway \
+  -p 8080:8080 \
+  -p 127.0.0.1:9090:9090 \
+  sharmag44/blossam-api-gateway:latest</pre>
+          <p class="hint">Data plane: <code>http://localhost:8080</code> · Admin Console &amp; API: <code>http://127.0.0.1:9090</code></p>
+        </div>
+
+        <div class="tab-panel" id="tab-compose">
+          <pre id="code-compose">git clone https://github.com/sharmag44/blossam-api-gateway.git
+cd blossam-api-gateway
+docker compose up -d --build</pre>
+          <p class="hint">Runs non-root with a built-in <code>/healthz</code> healthcheck and read-only config mount.</p>
+        </div>
+
+        <div class="tab-panel" id="tab-custom">
+          <pre id="code-custom">docker run -d --name blossam-gateway \
+  -p 8080:8080 \
+  -p 127.0.0.1:9090:9090 \
+  -e BLOSSAM_ADMIN_TOKEN="change-me" \
+  -v $(pwd)/gateway.yaml:/app/gateway.yaml:ro \
+  sharmag44/blossam-api-gateway:latest</pre>
+          <p class="hint">Mount your own <code>gateway.yaml</code> and optionally protect the Admin API with <code>BLOSSAM_ADMIN_TOKEN</code>.</p>
+        </div>
+
+        <div class="tab-panel" id="tab-local">
+          <pre id="code-local">go build -o bin/gateway ./cmd/gateway
+./bin/gateway validate --config examples/gateway.yaml
+./bin/gateway doctor --config examples/gateway.yaml
+./bin/gateway start --config examples/gateway.yaml</pre>
+          <p class="hint">Zero external dependencies required for standalone deployment.</p>
         </div>
       </div>
     </section>
 
     <section id="features">
-      <h2 class="sec-title">Built for modern APIs &amp; microservices</h2>
-      <p class="sec-sub">Single binary deployment for VPS, Docker, and cloud-native workloads without forced database dependencies.</p>
+      <div class="sec-head">
+        <h2>Everything you need in one binary</h2>
+        <p>Built for microservices, monoliths, real-time apps, and internal APIs.</p>
+      </div>
       <div class="grid-3">
         <div class="card">
-          <span class="tag">Core</span>
+          <span class="tag">Routing &amp; LB</span>
           <h3>Reverse Proxy &amp; Load Balancing</h3>
           <p>HTTP/HTTPS (TLS 1.2+), HTTP/2 pooling, exact/prefix/regex routing, round-robin, weighted, least-conn, and Socket.IO sticky sessions.</p>
         </div>
@@ -187,101 +280,74 @@
         </div>
         <div class="card">
           <span class="tag">Resilience</span>
-          <h3>Fault Tolerance Built In</h3>
-          <p>Per-service circuit breakers (closed / open / half-open), idempotency-aware retry with jitter, token bucket rate limiting with TTL eviction, and active health checks.</p>
+          <h3>Built-in Fault Tolerance</h3>
+          <p>Per-service circuit breakers (closed / open / half-open), idempotency-aware retry with jitter, token bucket rate limiting with TTL eviction, and active health probes.</p>
         </div>
         <div class="card">
           <span class="tag">Operations</span>
           <h3>Zero-Downtime Hot Reload</h3>
-          <p>Atomic in-memory snapshot swaps via <code>/api/v1/config/apply</code> with monotonic revisions, SHA-256 digests, and instant rollback.</p>
+          <p>Atomic in-memory snapshot swaps via <code>POST /api/v1/config/apply</code> with monotonic revisions, SHA-256 digests, and instant rollback.</p>
         </div>
         <div class="card">
           <span class="tag">Observability</span>
-          <h3>Metrics, Logs &amp; Tracing</h3>
-          <p>Prometheus <code>/metrics</code>, W3C <code>traceparent</code> propagation, structured JSON logs with request IDs, and RFC 9457 error responses.</p>
+          <h3>Prometheus &amp; Tracing</h3>
+          <p>Lock-free Prometheus <code>/metrics</code>, W3C <code>traceparent</code> propagation, structured JSON logs with request IDs, and RFC 9457 error responses.</p>
         </div>
         <div class="card">
-          <span class="tag">UI</span>
+          <span class="tag">Dashboard</span>
           <h3>Embedded React Console</h3>
-          <p>Real-time SSE dashboard built with React, Vite, and Recharts served directly from the Go binary on <code>127.0.0.1:9090</code>.</p>
+          <p>Real-time SSE console built with React, Vite, and Recharts served directly from the Go binary on <code>127.0.0.1:9090</code>.</p>
         </div>
       </div>
     </section>
 
-    <section id="config">
-      <div class="split">
-        <div>
-          <h2 class="sec-title" style="text-align:left;">Configure in under 5 minutes</h2>
-          <p style="color:var(--muted);font-size:15px;">
-            One declarative YAML file controls listeners, upstreams, health checks, circuit breakers, JWT/API keys, CORS, and rate limits. No Redis or PostgreSQL required to start.
-          </p>
-          <p style="color:var(--muted);font-size:14px;">
-            Run locally with <code>./bin/gateway start --config examples/gateway.yaml</code>, with <code>docker compose up --build</code>, or pull the image from Docker Hub:
-          </p>
-          <pre style="margin-top:12px;">docker run -p 8080:8080 -p 127.0.0.1:9090:9090 \
-  sharmag44/blossam-api-gateway:latest</pre>
-        </div>
-        <pre>version: "1"
-
-server:
-  listen: ":8080"
-
-admin:
-  enabled: true
-  listen: "127.0.0.1:9090"
-
-services:
-  - name: user-service
-    load_balancer: round_robin
-    upstreams:
-      - url: "http://127.0.0.1:3001"
-      - url: "http://127.0.0.1:3002"
-    circuit_breaker:
-      failure_threshold: 5
-      recovery_timeout: "30s"
-
-routes:
-  - name: users
-    path: "/api/users"
-    match: prefix
-    service: user-service</pre>
+    <section id="api">
+      <div class="sec-head">
+        <h2>Admin API Endpoints</h2>
+        <p>Bound to <code>127.0.0.1:9090</code> by default with optional Bearer token protection.</p>
       </div>
-    </section>
-
-    <section id="architecture">
-      <h2 class="sec-title">Data Plane / Control Plane Separation</h2>
-      <p class="sec-sub">Live traffic reads strictly from an immutable compiled snapshot in memory. Control plane restarts never drop requests.</p>
-      <div class="arch-box">Client (HTTP / HTTPS / WS)
-          │
-          ▼
-┌──────────────────────────────────────────────────────────┐
-│                  Data Plane (:8080)                      │
-│  Security Headers → WAF → Framing → Router → Auth        │
-│  → Rate Limit → Circuit Breaker → LB → Reverse Proxy     │
-│             ▲                                            │
-│             │ atomic.Pointer[RuntimeSnapshot]            │
-└─────────────┼────────────────────────────────────────────┘
-              │ Validate, Snapshot &amp; Hot Reload
-┌─────────────┴────────────────────────────────────────────┐
-│         Control Plane / Admin API (127.0.0.1:9090)       │
-│  Embedded React Console · /metrics · /healthz · /readyz  │
-│  /api/v1/config/validate · apply · history · rollback    │
-└──────────────────────────────────────────────────────────┘</div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Method</th><th>Endpoint</th><th>Description</th></tr></thead>
+          <tbody>
+            <tr><td><code>GET</code></td><td><code>/</code></td><td>Embedded React + Recharts live SSE console</td></tr>
+            <tr><td><code>GET</code></td><td><code>/healthz</code></td><td>Liveness probe</td></tr>
+            <tr><td><code>GET</code></td><td><code>/readyz</code></td><td>Readiness probe</td></tr>
+            <tr><td><code>GET</code></td><td><code>/metrics</code></td><td>Prometheus metrics exposition</td></tr>
+            <tr><td><code>GET</code></td><td><code>/api/v1/routes</code></td><td>List active compiled routes</td></tr>
+            <tr><td><code>GET</code></td><td><code>/api/v1/services</code></td><td>List services &amp; circuit breaker states</td></tr>
+            <tr><td><code>POST</code></td><td><code>/api/v1/config/validate</code></td><td>Dry-run validate YAML/JSON config</td></tr>
+            <tr><td><code>POST</code></td><td><code>/api/v1/config/apply</code></td><td>Atomically hot-reload configuration</td></tr>
+            <tr><td><code>GET</code></td><td><code>/api/v1/config/history</code></td><td>List snapshot revisions &amp; SHA-256 digests</td></tr>
+            <tr><td><code>POST</code></td><td><code>/api/v1/config/rollback</code></td><td>Rollback to a previous snapshot</td></tr>
+          </tbody>
+        </table>
+      </div>
     </section>
   </main>
 
   <footer>
     <div class="container foot-inner">
       <div>Blossam Gateway · Apache License 2.0 · Copyright 2026 sharmag44</div>
-      <div>
-        <a href="https://github.com/sharmag44/blossam-api-gateway" target="_blank" rel="noopener">GitHub Repository</a>
+      <div style="display:flex;gap:18px;">
+        <a href="https://hub.docker.com/r/sharmag44/blossam-api-gateway" target="_blank" rel="noopener">Docker Hub</a>
+        <a href="https://github.com/sharmag44/blossam-api-gateway" target="_blank" rel="noopener">GitHub</a>
       </div>
     </div>
   </footer>
 
   <script>
-    function copyCmd() {
-      navigator.clipboard.writeText(document.getElementById('clone-cmd').textContent);
+    let activeTab = 'docker';
+    function showTab(name, btn) {
+      activeTab = name;
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+      document.getElementById('tab-' + name).classList.add('active');
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+    }
+    function copyActive() {
+      const text = document.getElementById('code-' + activeTab).textContent;
+      navigator.clipboard.writeText(text);
       const btn = document.querySelector('.copy-btn');
       btn.textContent = 'Copied!';
       setTimeout(() => btn.textContent = 'Copy', 1500);
