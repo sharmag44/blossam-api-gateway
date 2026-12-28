@@ -77,6 +77,25 @@ function App() {
   const [query, setQuery] = useState('');
   const [yaml, setYaml] = useState(starterYAML);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [token, setToken] = useState(() => localStorage.getItem('blossam_admin_token') || '');
+
+  function notify(ok: boolean, text: string) {
+    setMsg({ ok, text });
+    window.setTimeout(() => setMsg((cur) => (cur?.text === text ? null : cur)), 4500);
+  }
+
+  function authHeaders(): Record<string, string> {
+    return token ? { Authorization: `Bearer ${token}` } : {};
+  }
+
+  function saveToken() {
+    const next = window.prompt('Admin Bearer Token (leave blank to clear):', token);
+    if (next === null) return;
+    setToken(next.trim());
+    if (next.trim()) localStorage.setItem('blossam_admin_token', next.trim());
+    else localStorage.removeItem('blossam_admin_token');
+    notify(true, next.trim() ? 'Admin token saved.' : 'Admin token cleared.');
+  }
 
   useEffect(() => {
     const es = new EventSource('/api/v1/stream');
@@ -132,22 +151,27 @@ function App() {
 
   async function validateCfg() {
     setMsg(null);
-    const res = await fetch('/api/v1/config/validate', { method: 'POST', body: yaml });
+    const res = await fetch('/api/v1/config/validate', { method: 'POST', headers: authHeaders(), body: yaml });
     const d = await res.json();
-    setMsg({ ok: res.ok, text: res.ok ? 'Config is valid.' : (d.message || d.error || 'Validation failed.') });
+    notify(res.ok, res.ok ? 'Config is valid.' : (d.message || d.error || 'Validation failed.'));
   }
 
   async function applyCfg() {
     setMsg(null);
-    const res = await fetch('/api/v1/config/apply', { method: 'POST', body: yaml });
+    const res = await fetch('/api/v1/config/apply', { method: 'POST', headers: authHeaders(), body: yaml });
     const d = await res.json();
-    setMsg({ ok: res.ok, text: res.ok ? 'Hot reload applied successfully.' : (d.message || d.error || 'Apply failed.') });
+    notify(res.ok, res.ok ? 'Hot reload applied successfully.' : (d.message || d.error || 'Apply failed.'));
   }
 
   async function rollback(id: string) {
-    const res = await fetch(`/api/v1/config/rollback?id=${encodeURIComponent(id)}`, { method: 'POST' });
+    const res = await fetch(`/api/v1/config/rollback?id=${encodeURIComponent(id)}`, { method: 'POST', headers: authHeaders() });
     const d = await res.json();
-    setMsg({ ok: res.ok, text: res.ok ? `Rolled back to ${id}.` : (d.message || d.error || 'Rollback failed.') });
+    notify(res.ok, res.ok ? `Rolled back to ${id}.` : (d.message || d.error || 'Rollback failed.'));
+  }
+
+  function copyYAML() {
+    navigator.clipboard.writeText(yaml);
+    notify(true, 'YAML copied to clipboard.');
   }
 
   const ServicesTable = () => (
@@ -212,6 +236,9 @@ function App() {
               placeholder="Filter services or routes…"
               style={{ background: '#111827', border: '1px solid #1e293b', color: '#f1f5f9', padding: '6px 12px', borderRadius: 8, fontSize: 13, width: 220, outline: 'none' }}
             />
+            <button style={styles.btn(true)} onClick={saveToken} title="Configure Admin Bearer Token">
+              {token ? '🔒 Token Set' : '🔓 Set Token'}
+            </button>
             <span style={{ fontSize: 12, color: '#94a3b8' }}>{data?.ts ? new Date(data.ts).toLocaleTimeString() : '—'}</span>
             <span style={styles.pill(live ? 'ok' : 'warn')}>● {live ? 'Live' : 'Connecting'}</span>
             <span style={styles.pill(data?.ready ? 'ok' : 'err')}>● {data?.ready ? 'Ready' : 'Not Ready'}</span>
@@ -288,9 +315,10 @@ function App() {
                 spellCheck={false}
                 style={{ width: '100%', minHeight: 360, background: '#070b14', color: '#e2e8f0', border: '1px solid #1e293b', borderRadius: 10, padding: 14, fontFamily: 'ui-monospace, monospace', fontSize: 13 }}
               />
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 14 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 14, flexWrap: 'wrap' }}>
                 <button style={styles.btn(true)} onClick={validateCfg}>Validate Config</button>
                 <button style={styles.btn(false)} onClick={applyCfg}>Apply &amp; Hot Reload</button>
+                <button style={styles.btn(true)} onClick={copyYAML}>Copy YAML</button>
                 {msg && <span style={{ fontSize: 13, color: msg.ok ? '#10b981' : '#ef4444' }}>{msg.text}</span>}
               </div>
             </div>
